@@ -7,8 +7,9 @@
   <dt>Players</dt><dd>{{.Data.Participants}}</dd>
   {{with .Data.Start}}<dt>Starts</dt><dd>{{datetime .}}</dd>{{end}}
   {{with .Data.End}}<dt>Ends</dt><dd>{{datetime .}}</dd>{{end}}
-  <dt>Season</dt><dd>{{.Data.Season}}{{if gt .Data.Season 1}} · <a href="{{.Game.Base}}/tournaments/{{.Data.ID}}?season={{add .Data.Season -1}}">previous</a>{{end}}</dd>
-</dl>
+  {{if ne .Game.Slug "mk7"}}<dt>Season</dt><dd>{{.Data.Season}}{{if gt .Data.Season 1}} · <a href="{{.Game.Base}}/tournaments/{{.Data.ID}}?season={{add .Data.Season -1}}">previous</a>{{end}}</dd>
+{{end}}</dl>
+{{if ne .Game.Slug "mk7"}}
 <h2>Leaderboard</h2>
 {{if .Data.Scores}}
 <div class="table-wrap card"><table>
@@ -16,4 +17,4 @@
 <tbody>{{range .Data.Scores}}<tr{{if mine $.Player $.Game .Player}} class="me"{{end}}><td>{{.Rank}}</td><td>{{who $.Player $.Game .Player ""}}</td><td class="num"><b>{{.Score}}</b></td><td class="muted">{{ago .Updated}}</td></tr>{{end}}</tbody>
 </table></div>
 {{else}}{{template "empty" "No scores in this season yet."}}{{end}}
-{{template "foot" .}}{{end}}
+{{end}}{{template "foot" .}}{{end}}

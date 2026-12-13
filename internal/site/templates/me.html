@@ -14,7 +14,7 @@
 {{else}}{{template "empty" "You have no time trial on the server yet."}}{{end}}
 {{if .Game.Highlights}}
 <h3>Your highlights</h3>
-{{if .Highlights}}<ul class="tiles">{{range .Highlights}}{{template "tile" .}}{{end}}</ul>
+{{if .NoHighlights}}{{template "empty" "Highlights are unavailable on this server."}}{{else if .Highlights}}<ul class="tiles">{{range .Highlights}}{{template "tile" .}}{{end}}</ul>
 {{else}}{{template "empty" "You have not published a highlight yet."}}{{end}}
 {{end}}
 {{end}}

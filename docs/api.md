@@ -37,6 +37,6 @@ Inferred, because no retail console has uploaded to this server yet (the product
 
 Course ids per game, FACTS versus inferred:
 
-- **Mario Kart Wii**: `course` is wfc-common's leaderboard course id, 0 to 31 (`platforms/wii-ds/infra/wfc-common/common/mario_kart_wii.go`, 0x00 Mario Circuit to 0x1F GBA Shy Guy Beach). Fact; named on the site. `player` is the console user id that `wfc_user_id` carries.
-- **Mario Kart 8 Deluxe**: `course` is the Ranking category; its mapping to a course is not confirmed. The site says "Course N". `player` is the Switch principal id as a decimal string (the 16-hex network service account id read as a number), which is `switch_pid`.
+- **Mario Kart Wii**: `course` is wfc-common's leaderboard course id, 0 to 31 (`platforms/wii-ds/infra/wfc-common/common/mario_kart_wii.go`, 0x00 Mario Circuit to 0x1F GBA Shy Guy Beach). Fact; named on the site. `player` is a profile ID. Use `/users/{userid}/rankings` with `wfc_user_id` to resolve the linked profiles.
+- **Mario Kart 8 Deluxe**: `course` is the Ranking category; its mapping to a course is not confirmed. Deluxe uses separate 150cc and 200cc boards. `player` is the Switch principal id as a decimal string (the 16-hex network service account id read as a number), which is `switch_pid`.
 - **Mario Kart 7**: `course` is the number the game uses as the ranking category (NintendoClients: Ranking and DataStore protocols); the mapping to a course is not confirmed. Communities (NintendoClients: Mario Kart 7 communities) fill the tournaments endpoints.

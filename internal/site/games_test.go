@@ -44,7 +44,7 @@ func TestEveryGamePage(t *testing.T) {
 	if b := do(s, "GET", "/mkw/courses/8", nil).Body.String(); !strings.Contains(b, "Luigi Circuit") {
 		t.Error("the Wii course 8 is Luigi Circuit")
 	}
-	if b := do(s, "GET", "/mk8d/courses/4", nil).Body.String(); !strings.Contains(b, "Course 4") || strings.Contains(b, "Mario Kart Stadium") {
+	if b := do(s, "GET", "/mk8d/courses/4", nil).Body.String(); !strings.Contains(b, "Twisted Mansion · 150cc") || strings.Contains(b, "Mario Kart Stadium") {
 		t.Error("an undocumented mapping must stay 'Course N'")
 	}
 	for _, p := range []string{"/mkw/highlights", "/mk7/highlights", "/mkw/tournaments"} {
@@ -296,7 +296,7 @@ func TestCourseTables(t *testing.T) {
 		if len(g.Names) != 0 && len(g.Names) != g.Count {
 			t.Errorf("%s: %d names for %d courses", g.Slug, len(g.Names), g.Count)
 		}
-		if g.Slug != "mkw" && g.CourseName(3) != "Course 3" {
+		if g.CourseName(999) != "Course 999" {
 			t.Errorf("%s: undocumented ids stay 'Course N'", g.Slug)
 		}
 	}

@@ -85,16 +85,16 @@ type Tournament struct {
 }
 
 type Page[T any] struct {
-	Total  int `json:"total"`
-	Offset int `json:"offset"`
-	Limit  int `json:"limit"`
-	Items  []T `json:"items"`
+	Unsupported bool `json:"-"`
+	Total       int  `json:"total"`
+	Offset      int  `json:"offset"`
+	Limit       int  `json:"limit"`
+	Items       []T  `json:"items"`
 }
 
 var (
 	errNotFound = errors.New("not found")
-	// errUnsupported is the API saying it has no such thing (501, e.g. no object store): an
-	// empty list to the visitor, not a failure.
+	// A 501 can mean the game server has no object store.
 	errUnsupported = errors.New("not supported")
 )
 
@@ -187,11 +187,11 @@ func get[T any](ctx context.Context, c *apiClient, path string) (T, error) {
 	return out, json.Unmarshal(b, &out)
 }
 
-// getList is get for a list that may be missing or unsupported on this game: that is empty.
+// Distinguish missing endpoints from successful empty lists.
 func getList[T any](ctx context.Context, c *apiClient, path string) (Page[T], error) {
 	p, err := get[Page[T]](ctx, c, path)
 	if errors.Is(err, errNotFound) || errors.Is(err, errUnsupported) {
-		return Page[T]{}, nil
+		return Page[T]{Unsupported: true}, nil
 	}
 	return p, err
 }

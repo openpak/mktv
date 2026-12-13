@@ -60,7 +60,7 @@ func gameDefs() []gameDef {
 			ident: func(p Player) string { return p.SwitchPID }}, prefix: "/api/v1"},
 		{Game: Game{Slug: "mk7", RankingsSlug: "mario-kart-7", Name: "Mario Kart 7", Console: "3DS", Home: "/mk7", Base: "/mk7",
 			Intro:  "Time-trial rankings, ghosts and communities.",
-			Ghosts: true, Tournaments: true, TournamentsLabel: "Communities", Count: 32,
+			Ghosts: true, Tournaments: true, TournamentsLabel: "Communities", Count: 32, Names: mk7Tracks,
 			ident: func(p Player) string { return p.N3DSPID() }}, prefix: "/api/v1"},
 		{Game: Game{Slug: "mkw", RankingsSlug: "mario-kart-wii", Name: "Mario Kart Wii", Console: "Wii", Home: "/mkw", Base: "/mkw",
 			Intro:  "Worldwide time-trial rankings and ghosts for all 32 courses.",
@@ -73,6 +73,23 @@ func gameDefs() []gameDef {
 func (g *Game) CourseName(n int) string {
 	if name, ok := g.names[n]; ok {
 		return name
+	}
+	if g.Slug == "mk8" && n >= 16 && n < 64 {
+		if n == 52 {
+			return "Animal Crossing"
+		}
+		return baseTracks[n-16]
+	}
+	if g.Slug == "mk8d" {
+		if n == 65535 {
+			return "Unassigned ghosts"
+		}
+		if id, cc := deluxeTrack(n); cc != "" {
+			if id < 48 {
+				return baseTracks[id] + " · " + cc
+			}
+			return boosterTracks[id] + " · " + cc
+		}
 	}
 	if n >= 0 && n < len(g.Names) {
 		return g.Names[n]

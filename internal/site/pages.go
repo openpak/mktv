@@ -58,10 +58,11 @@ func (s *Site) home(w http.ResponseWriter, r *http.Request) {
 }
 
 type gameHomeData struct {
-	Highlights  []Object
-	Courses     []Course
-	Tournaments []Tournament
-	Stats       struct{ Highlights, Ranked, Ghosts, Tournaments int }
+	NoHighlights, NoTournaments bool
+	Highlights                  []Object
+	Courses                     []Course
+	Tournaments                 []Tournament
+	Stats                       struct{ Highlights, Ranked, Ghosts, Tournaments int }
 }
 
 func (s *Site) gameHome(g *Game, w http.ResponseWriter, r *http.Request) {
@@ -73,18 +74,21 @@ func (s *Site) gameHome(g *Game, w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	d.Courses = cs
+	ranked := map[int]bool{}
 	for _, c := range cs {
 		if c.Ranked > 0 {
-			d.Stats.Ranked++
+			ranked[g.trackID(c.Course)] = true
 		}
 		d.Stats.Ghosts += c.Ghosts
 	}
+	d.Stats.Ranked = len(ranked)
 	if g.Highlights {
 		hl, err := getList[Object](ctx, g.api, "/mktv?"+q(6, 0, ""))
 		if err != nil {
 			s.fail(w, r, g, err)
 			return
 		}
+		d.NoHighlights = hl.Unsupported
 		d.Highlights, d.Stats.Highlights = hl.Items, hl.Total
 	}
 	if g.Tournaments {
@@ -93,15 +97,17 @@ func (s *Site) gameHome(g *Game, w http.ResponseWriter, r *http.Request) {
 			s.fail(w, r, g, err)
 			return
 		}
+		d.NoTournaments = ts.Unsupported
 		d.Tournaments, d.Stats.Tournaments = ts.Items, ts.Total
 	}
 	s.render(w, r, g, 200, "gamehome", g.Name, d)
 }
 
 type listData struct {
-	Items []Object
-	Total int
-	Pager Pager
+	Unsupported bool
+	Items       []Object
+	Total       int
+	Pager       Pager
 }
 
 func (s *Site) highlights(g *Game, w http.ResponseWriter, r *http.Request) {
@@ -111,7 +117,7 @@ func (s *Site) highlights(g *Game, w http.ResponseWriter, r *http.Request) {
 		s.fail(w, r, g, err)
 		return
 	}
-	s.render(w, r, g, 200, "highlights", g.Name+" highlights", listData{p.Items, p.Total, pager(pg, p.Total, g.Base+"/highlights")})
+	s.render(w, r, g, 200, "highlights", g.Name+" highlights", listData{p.Unsupported, p.Items, p.Total, pager(pg, p.Total, g.Base+"/highlights")})
 }
 
 func (s *Site) highlight(g *Game, w http.ResponseWriter, r *http.Request) {
@@ -141,12 +147,26 @@ func (s *Site) courseList(g *Game, w http.ResponseWriter, r *http.Request) {
 }
 
 type courseData struct {
-	Course   int
-	Ranks    Page[Rank]
-	Ghosts   Page[Object]
-	Pager    Pager
-	Offset   int
-	Standing *PlayerRank
+	Course     int
+	Ranks      Page[Rank]
+	Ghosts     Page[Object]
+	Pager      Pager
+	Offset     int
+	Standing   *PlayerRank
+	GhostPager Pager
+}
+
+type userResults struct {
+	Players []string     `json:"players"`
+	Items   []PlayerRank `json:"items"`
+}
+
+func (g *Game) results(ctx context.Context, id string) (userResults, error) {
+	if g.Slug == "mkw" {
+		return get[userResults](ctx, g.api, "/users/"+id+"/rankings")
+	}
+	rows, err := get[items[PlayerRank]](ctx, g.api, "/players/"+id+"/rankings")
+	return userResults{Items: rows}, err
 }
 
 func (s *Site) courseView(g *Game, w http.ResponseWriter, r *http.Request) {
@@ -167,23 +187,30 @@ func (s *Site) courseView(g *Game, w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	if g.Ghosts {
-		if d.Ghosts, err = getList[Object](ctx, g.api, fmt.Sprintf("/courses/%d/ghosts?%s", n, q(10, 0, ""))); err != nil {
+		ghostPage := pageNumber(r, "ghost_page")
+		if d.Ghosts, err = getList[Object](ctx, g.api, fmt.Sprintf("/courses/%d/ghosts?%s", n, q(10, (ghostPage-1)*10, ""))); err != nil {
 			s.fail(w, r, g, err)
 			return
 		}
+		d.GhostPager = listPager(ghostPage, d.Ghosts.Total, 10, fmt.Sprintf("%s/courses/%d?page=%d", g.Base, n, pg), "ghost_page", "#ghosts")
 	}
 	if p, ok := s.player(r); ok {
 		if id := g.Identity(&p); id != "" {
-			if mine, err := get[items[PlayerRank]](ctx, g.api, "/players/"+id+"/rankings"); err == nil {
+			if result, err := g.results(ctx, id); err == nil {
+				mine := result.Items
 				for i := range mine {
-					if mine[i].Course == n {
+					if mine[i].Course == n && (d.Standing == nil || mine[i].Rank < d.Standing.Rank) {
 						d.Standing = &mine[i]
 					}
 				}
 			}
 		}
 	}
-	d.Pager = pager(pg, d.Ranks.Total, fmt.Sprintf("%s/courses/%d", g.Base, n))
+	base := fmt.Sprintf("%s/courses/%d", g.Base, n)
+	if gp := pageNumber(r, "ghost_page"); gp > 1 {
+		base += fmt.Sprintf("?ghost_page=%d", gp)
+	}
+	d.Pager = pager(pg, d.Ranks.Total, base)
 	s.render(w, r, g, 200, "course", g.CourseName(n), d)
 }
 
@@ -225,6 +252,10 @@ func (s *Site) ghosts(g *Game, w http.ResponseWriter, r *http.Request) {
 				failed = err
 				return
 			}
+			if p.Unsupported {
+				failed = errUnsupported
+				return
+			}
 			if len(p.Items) > 0 {
 				groups = append(groups, ghostGroup{n, p.Total, p.Items})
 			}
@@ -247,10 +278,11 @@ func (s *Site) tournaments(g *Game, w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	s.render(w, r, g, 200, "tournaments", g.Name+" "+lower(g.TournamentsLabel), struct {
-		Items []Tournament
-		Total int
-		Pager Pager
-	}{p.Items, p.Total, pager(pg, p.Total, g.Base+"/tournaments")})
+		Unsupported bool
+		Items       []Tournament
+		Total       int
+		Pager       Pager
+	}{p.Unsupported, p.Items, p.Total, pager(pg, p.Total, g.Base+"/tournaments")})
 }
 
 func lower(s string) string {
@@ -319,11 +351,12 @@ func (s *Site) about(w http.ResponseWriter, r *http.Request) {
 // --- your results ---
 
 type meSection struct {
-	Game       *Game
-	ID         string // the visitor's player id for the game; "" = no console linked
-	Ranks      []PlayerRank
-	Highlights []Object
-	Down       bool // the game's server did not answer
+	NoHighlights bool
+	Game         *Game
+	ID           string // the visitor's player id for the game; "" = no console linked
+	Ranks        []PlayerRank
+	Highlights   []Object
+	Down         bool // the game's server did not answer
 }
 
 // me is "Your results": one section per offered game, by the player id the account carries for it.
@@ -348,7 +381,7 @@ func (s *Site) me(w http.ResponseWriter, r *http.Request) {
 		go func(sec *meSection) {
 			defer wg.Done()
 			g := sec.Game
-			rk, err := get[items[PlayerRank]](r.Context(), g.api, "/players/"+sec.ID+"/rankings")
+			rk, err := g.results(r.Context(), sec.ID)
 			if errors.Is(err, errNotFound) || errors.Is(err, errUnsupported) {
 				err = nil
 			}
@@ -357,7 +390,7 @@ func (s *Site) me(w http.ResponseWriter, r *http.Request) {
 				sec.Down = true
 				return
 			}
-			sec.Ranks = rk
+			sec.Ranks = rk.Items
 			if g.Highlights {
 				hl, err := getList[Object](r.Context(), g.api, "/mktv?"+q(20, 0, sec.ID))
 				if err != nil {
@@ -365,6 +398,7 @@ func (s *Site) me(w http.ResponseWriter, r *http.Request) {
 					sec.Down = true
 					return
 				}
+				sec.NoHighlights = hl.Unsupported
 				sec.Highlights = hl.Items
 			}
 		}(&secs[i])

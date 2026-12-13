@@ -46,9 +46,10 @@ func fakeGameAPI(t *testing.T, prefix, key string) *httptest.Server {
 	inner.HandleFunc(prefix+"/courses", j(`{"items":[{"course":4,"ranked":2,"ghosts":1}]}`))
 	inner.HandleFunc(prefix+"/courses/4/rankings", j(`{"total":2,"offset":0,"limit":20,"items":[{"rank":1,"player":"1800000005","time_ms":80000,"time":"1:20.000","updated":"2026-10-30T12:00:00Z"},{"rank":2,"player":"1800000006","time_ms":90000,"time":"1:30.000","updated":"2026-10-30T12:00:00Z"}]}`))
 	inner.HandleFunc(prefix+"/courses/4/ghosts", j(`{"total":1,"offset":0,"limit":10,"items":[{"id":3,"owner":"1800000006","size":900,"data_type":4,"time":"1:30.000","tags":[],"created":"2026-10-30T12:00:00Z","updated":"2026-10-30T12:00:00Z"}]}`))
+	inner.HandleFunc(prefix+"/users/8899001122/rankings", j(`{"players":["1800000005","123"],"items":[{"course":4,"rank":1,"of":2,"time":"1:20.000"},{"course":4,"rank":2,"of":2,"time":"1:21.000"}]}`))
 	inner.HandleFunc(prefix+"/players/{pid}/rankings", func(w http.ResponseWriter, r *http.Request) {
 		switch r.PathValue("pid") {
-		case "1800000005", "12297829382472990721", "8899001122":
+		case "1800000005", "12297829382472990721":
 			w.Write([]byte(`{"items":[{"course":4,"rank":1,"of":2,"time":"1:20.000"}]}`))
 		default:
 			w.Write([]byte(`{"items":[]}`))

@@ -158,6 +158,11 @@ func (s *Site) render(w http.ResponseWriter, r *http.Request, g *Game, status in
 		SignIn: s.signInOn(), Data: data}
 	v.Desc = s.describe(g)
 	if p, ok := s.player(r); ok {
+		if g != nil && g.Slug == "mkw" && p.WFCUserID != "" && (name == "course" || name == "ghosts") {
+			if result, err := g.results(r.Context(), p.WFCUserID); err == nil {
+				p.Profiles = result.Players
+			}
+		}
 		v.Player = &p
 	}
 	var buf bytes.Buffer
@@ -196,7 +201,10 @@ func (s *Site) describe(g *Game) string {
 }
 
 func pageParam(r *http.Request) int {
-	n, err := strconv.Atoi(r.URL.Query().Get("page"))
+	return pageNumber(r, "page")
+}
+func pageNumber(r *http.Request, key string) int {
+	n, err := strconv.Atoi(r.URL.Query().Get(key))
 	if err != nil || n < 1 || n > 10000 {
 		return 1
 	}
@@ -210,7 +218,10 @@ type Pager struct {
 }
 
 func pager(page, total int, base string) Pager {
-	pages := (total + pageSize - 1) / pageSize
+	return listPager(page, total, pageSize, base, "page", "")
+}
+func listPager(page, total, size int, base, key, anchor string) Pager {
+	pages := (total + size - 1) / size
 	if pages < 1 {
 		pages = 1
 	}
@@ -220,10 +231,10 @@ func pager(page, total int, base string) Pager {
 	}
 	p := Pager{Page: page, Pages: pages}
 	if page > 1 {
-		p.Prev = fmt.Sprintf("%s%spage=%d", base, sep, page-1)
+		p.Prev = fmt.Sprintf("%s%s%s=%d%s", base, sep, key, page-1, anchor)
 	}
 	if page < pages {
-		p.Next = fmt.Sprintf("%s%spage=%d", base, sep, page+1)
+		p.Next = fmt.Sprintf("%s%s%s=%d%s", base, sep, key, page+1, anchor)
 	}
 	return p
 }
@@ -249,7 +260,18 @@ func mine(p *Player, g *Game, id string) bool {
 		return false
 	}
 	// Ids are the game's player id, or an OpenPak account id where the ranking came from openpak.org.
-	return g.Identity(p) == id || (p.Account != "" && p.Account == id)
+	if p.Account == id {
+		return true
+	}
+	if g.Slug == "mkw" {
+		for _, profile := range p.Profiles {
+			if profile == id {
+				return true
+			}
+		}
+		return false
+	}
+	return g.Identity(p) == id
 }
 
 // who is how a player is named in a list: the visitor as "You (name)", others by the name the

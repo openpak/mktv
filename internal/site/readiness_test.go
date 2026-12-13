@@ -1,0 +1,73 @@
+package site
+
+import (
+	"fmt"
+	"net/http"
+	"net/http/httptest"
+	"strconv"
+	"strings"
+	"testing"
+)
+
+func TestGhostPages(t *testing.T) {
+	for _, total := range []int{0, 10, 11, 25} {
+		t.Run(strconv.Itoa(total), func(t *testing.T) {
+			server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				if strings.HasSuffix(r.URL.Path, "/ghosts") {
+					start, _ := strconv.Atoi(r.URL.Query().Get("offset"))
+					var items []string
+					for i := start; i < start+10 && i < total; i++ {
+						items = append(items, fmt.Sprintf(`{"id":%d,"owner":"5"}`, i+1))
+					}
+					fmt.Fprintf(w, `{"total":%d,"items":[%s]}`, total, strings.Join(items, ","))
+				} else {
+					fmt.Fprint(w, `{"total":50,"rows":[]}`)
+				}
+			}))
+			defer server.Close()
+			s, err := New(Config{MK8DURL: server.URL, OpenPakURL: server.URL})
+			if err != nil {
+				t.Fatal(err)
+			}
+			var combined string
+			for pg := 1; pg == 1 || (pg-1)*10 < total; pg++ {
+				w := do(s, "GET", fmt.Sprintf("/mk8d/courses/188?page=2&ghost_page=%d", pg), nil)
+				b := w.Body.String()
+				if w.Code != 200 || strings.Contains(b, fmt.Sprintf("page=2&amp;ghost_page=%d#ghosts", pg+1)) != (pg*10 < total) {
+					t.Fatal(pg, w.Code, b)
+				}
+				combined += b
+			}
+			for id := 1; id <= total; id++ {
+				if strings.Count(combined, fmt.Sprintf(`href="/mk8d/media/%d"`, id)) != 1 {
+					t.Fatal("missing or duplicate", id)
+				}
+			}
+		})
+	}
+}
+func TestWiiProfiles(t *testing.T) {
+	g := gameDefs()[3].Game
+	p := Player{WFCUserID: "100", Profiles: []string{"7", "8"}}
+	if !mine(&p, &g, "7") || !mine(&p, &g, "8") || mine(&p, &g, "9") || mine(&p, &g, "100") {
+		t.Fatal("profile ownership")
+	}
+}
+func TestTrackBoards(t *testing.T) {
+	g := gameDefs()[1].Game
+	tracks := map[int]int{}
+	for n := 0; n < 192; n++ {
+		tracks[g.trackID(n)]++
+		if label := g.CourseName(n); strings.HasPrefix(label, " ·") || !strings.HasSuffix(label, "cc") {
+			t.Fatal(n, label)
+		}
+	}
+	if len(tracks) != 96 || g.CourseName(188) != "GCN Waluigi Stadium · 150cc" || g.CourseName(157) != "Wii Mushroom Gorge · 200cc" {
+		t.Fatal("Deluxe tracks")
+	}
+	for id, count := range tracks {
+		if count != 2 {
+			t.Fatal(id, count)
+		}
+	}
+}
