@@ -30,3 +30,7 @@ Mario Kart Wii's paths are `/api/mkw/v1/...`; the other three use `/api/v1/...` 
 Routing: Traefik (`deploy/traefik/dynamic.yml`) carries a `Host(kart.openpak.org)` router on the `web` entrypoint to `http://openpak-mktv:20190`. The public name is served by the Cloudflare tunnel: add a public hostname `kart.openpak.org` -> `http://localhost:20190` in the tunnel's dashboard config (the tunnel is token-managed, so it cannot be done from the box).
 
 Check: `curl https://kart.openpak.org/healthz` answers `ok mktv`.
+
+## Monitoring
+
+`GET /healthz` checks the process. `GET /readyz` checks every configured title, including the tournament or community list and Wii U highlights. When data exists, it samples a populated public ranking and a ghost download per game. It discards the bytes and checks the attachment length. Results are shared for 45 seconds. Production expects HTTP 200 and `ok 4 games`. An upstream failure returns 503.

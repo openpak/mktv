@@ -26,6 +26,7 @@ const pageSize = 20
 
 // Site is the http.Handler of kart.openpak.org.
 type Site struct {
+	probe readiness
 	cfg   Config
 	games []*Game // the games that have an API address, in switcher order
 	sso   *http.Client
@@ -120,6 +121,7 @@ func New(cfg Config) (*Site, error) {
 	s.mux.HandleFunc("GET /auth/callback", s.authCallback)
 	s.mux.HandleFunc("GET /auth/logout", s.authLogout)
 	s.mux.HandleFunc("GET /healthz", func(w http.ResponseWriter, _ *http.Request) { fmt.Fprintln(w, "ok mktv") })
+	s.mux.HandleFunc("GET /readyz", s.ready)
 	s.mux.HandleFunc("GET /static/", func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Cache-Control", "public, max-age=3600")
 		static.ServeHTTP(w, r)

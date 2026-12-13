@@ -71,3 +71,37 @@ func TestTrackBoards(t *testing.T) {
 		}
 	}
 }
+
+func TestReadiness(t *testing.T) {
+	for _, missing := range []string{"", "/api/v1/tournaments", "/api/v1/objects/9/body", "/api/v1/rankings/mario-kart-8-deluxe/188"} {
+		server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			if r.URL.Path == missing {
+				http.NotFound(w, r)
+				return
+			}
+			switch r.URL.Path {
+			case "/api/v1/courses":
+				fmt.Fprint(w, `{"items":[{"course":188,"ranked":1,"ghosts":1}]}`)
+			case "/api/v1/tournaments":
+				fmt.Fprint(w, `{"items":[]}`)
+			case "/api/v1/rankings/mario-kart-8-deluxe/188":
+				fmt.Fprint(w, `{"rows":[{"score":123456}]}`)
+			case "/api/v1/courses/188/ghosts":
+				fmt.Fprint(w, `{"items":[{"id":9,"size":4}]}`)
+			case "/api/v1/objects/9/body":
+				fmt.Fprint(w, "data")
+			default:
+				http.NotFound(w, r)
+			}
+		}))
+		s, err := New(Config{MK8DURL: server.URL, OpenPakURL: server.URL})
+		if err != nil {
+			t.Fatal(err)
+		}
+		w := do(s, "GET", "/readyz", nil)
+		server.Close()
+		if (w.Code == 200) != (missing == "") || (missing != "" && w.Code != 503) {
+			t.Fatal(missing, w.Code)
+		}
+	}
+}
