@@ -86,3 +86,56 @@ li.ps-holder { margin: 0; padding: 0; }
   background-image: linear-gradient(45deg, transparent 50%, currentColor 50%), linear-gradient(135deg, currentColor 50%, transparent 50%);
   background-position: calc(100% - 20px) 55%, calc(100% - 15px) 55%; background-size: 5px 5px, 5px 5px; background-repeat: no-repeat; }
 .pillselect:focus, .pillselect:focus-visible { outline: none; border-color: var(--cursor); box-shadow: 0 0 0 3px color-mix(in srgb, var(--cursor) 30%, transparent); }
+
+/* Relay companion header. The illustration occupies a separate column on wide screens. */
+.top { background: color-mix(in srgb, var(--raised) 94%, transparent); }
+.top .wrap { min-height: 4.5rem; }
+.top .brand, .site-foot .brand {
+  font: 800 1.25rem/1.2 system-ui, sans-serif;
+  letter-spacing: -.045em;
+  gap: .5rem;
+  color: var(--ink);
+  white-space: nowrap;
+}
+.top .brand img { width: 2.25rem; height: 2.25rem; flex: none; }
+.relay-intro {
+  display: grid;
+  align-content: center;
+  min-height: clamp(13rem, 22vw, 17rem);
+  margin: 0 0 1.75rem;
+  padding: clamp(1.5rem, 4vw, 3.5rem) 42% clamp(1.5rem, 4vw, 3.5rem) clamp(1.5rem, 4vw, 3.5rem);
+  border-radius: clamp(1.25rem, 3vw, 2.25rem);
+  background: #e8ebf0 url("/static/relay.svg") no-repeat right center / 42% auto;
+}
+.relay-intro h1 {
+  font: 700 clamp(2.15rem, 4.8vw, 4.25rem)/1.06 system-ui, sans-serif;
+  letter-spacing: -.055em;
+  color: #142938;
+  margin: 0 0 .75rem;
+  overflow-wrap: anywhere;
+}
+.relay-intro p { margin: 0; color: #435968; max-width: 46ch; font-size: clamp(1rem, 1.35vw, 1.16rem); line-height: 1.55; }
+.relay-intro .eyebrow { color: #006e6a; font-size: .9rem; font-weight: 700; margin-bottom: .5rem; }
+@media (prefers-color-scheme: dark) {
+  .relay-intro { background-color: #142938; }
+  .relay-intro h1 { color: #f5f7f9; }
+  .relay-intro p { color: #cbd5e1; }
+  .relay-intro .eyebrow { color: #53d3c4; }
+}
+@media (max-width: 45.99rem) {
+  .top .wrap { min-height: 3.875rem; }
+  .top .brand { font-size: 1.05rem; }
+  .top .brand img { width: 2rem; height: 2rem; }
+  .relay-intro {
+    padding: 1.25rem 1.25rem 8.25rem;
+    background-size: auto 7.5rem;
+    background-position: center bottom;
+    margin-bottom: 1.25rem;
+  }
+  .relay-intro h1 { font-size: clamp(1.75rem, 8vw, 2.5rem); }
+}
+@media (max-width: 46rem) {
+  .top .wrap { gap: .25rem; }
+  .top .navlinks { order: 1; width: 100%; margin: 0; justify-content: space-between; }
+  .top .navlinks a { padding-inline: .5rem; min-height: 2.5rem; }
+}

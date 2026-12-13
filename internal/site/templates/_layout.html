@@ -6,17 +6,17 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="color-scheme" content="light dark">
-<meta name="theme-color" content="#e9ecf0" media="(prefers-color-scheme: light)">
-<meta name="theme-color" content="#24272d" media="(prefers-color-scheme: dark)">
+<meta name="theme-color" content="#f5f7f9" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0b1c29" media="(prefers-color-scheme: dark)">
 <meta name="description" content="{{.Desc}}">
 <meta property="og:site_name" content="OpenKart">
 <meta property="og:type" content="website">
 <meta property="og:title" content="{{.Title}} · OpenKart">
 <meta property="og:description" content="{{.Desc}}">
 <title>{{.Title}} · OpenKart</title>
-<link rel="icon" href="/static/openkart.svg" type="image/svg+xml">
-<link rel="icon" href="/static/favicon-32.png" sizes="32x32" type="image/png">
-<link rel="apple-touch-icon" href="/static/apple-touch-icon.png">
+<link rel="icon" href="/static/openkart.svg?v={{.Asset}}" type="image/svg+xml">
+<link rel="icon" href="/static/favicon-32.png?v={{.Asset}}" sizes="32x32" type="image/png">
+<link rel="apple-touch-icon" href="/static/apple-touch-icon.png?v={{.Asset}}">
 <link rel="stylesheet" href="/static/base.css?v={{.Asset}}">
 <link rel="stylesheet" href="/static/mktv.css?v={{.Asset}}">
 <script src="/static/pillselect.js?v={{.Asset}}" defer></script>
@@ -25,7 +25,7 @@
 <a class="skip" href="#main">Skip to content</a>
 <header class="top">
   <div class="wrap">
-    <a href="/" class="brand"><img src="/static/openkart.svg" alt="" width="32" height="32">OpenKart</a>
+    <a href="/" class="brand"><img src="/static/openkart.svg?v={{.Asset}}" alt="" width="32" height="32">OpenKart</a>
     <nav aria-label="Games" class="navlinks">
       {{range .Games}}<a href="{{.Home}}" title="{{.Name}}" {{if eq $.Game .}}aria-current="page"{{end}}>{{.Console}}</a>
       {{end}}{{if .Player}}<a href="/me" {{if eq .Path "/me"}}aria-current="page"{{end}}>Your results</a>{{end}}
@@ -56,7 +56,7 @@
 <footer class="site-foot">
   <div class="wrap">
     <div>
-      <a href="/" class="brand"><img src="/static/openkart.svg" alt="" width="28" height="28">OpenKart</a>
+      <a href="/" class="brand"><img src="/static/openkart.svg?v={{.Asset}}" alt="" width="28" height="28">OpenKart</a>
       <p class="muted" style="max-width:24rem;font-size:.9rem;margin-top:.75rem">An open network for the consoles you already own. OpenKart is OpenPak's own site for Mario Kart 8, 8 Deluxe, 7 and Wii: rankings, ghosts and tournaments.</p>
     </div>
     <nav aria-labelledby="foot-net"><h2 id="foot-net">OpenPak</h2><ul>
