@@ -40,7 +40,7 @@ func (s *Site) ready(w http.ResponseWriter, _ *http.Request) {
 }
 
 func (s *Site) readyGame(ctx context.Context, g *Game) bool {
-	cs, err := get[items[Course]](ctx, g.api, "/courses")
+	cat, err := g.catalog(ctx)
 	if err != nil {
 		return false
 	}
@@ -55,7 +55,7 @@ func (s *Site) readyGame(ctx context.Context, g *Game) bool {
 		}
 	}
 	var ranked, ghost bool
-	for _, c := range cs {
+	for _, c := range cat.courses {
 		if !ranked && c.Ranked > 0 {
 			ranks, err := s.publicRanks(ctx, g, c.Course, 0)
 			if err != nil || len(ranks.Items) == 0 {
@@ -64,7 +64,7 @@ func (s *Site) readyGame(ctx context.Context, g *Game) bool {
 			ranked = true
 		}
 		if !ghost && c.Ghosts > 0 {
-			page, err := get[Page[Object]](ctx, g.api, fmt.Sprintf("/courses/%d/ghosts?limit=1", c.Course))
+			page, err := cat.ghosts(ctx, g, c.Course, 1, 0)
 			if err != nil || len(page.Items) == 0 {
 				return false
 			}

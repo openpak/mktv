@@ -1,6 +1,6 @@
 # Read APIs
 
-OpenKart reads one JSON API per game. All are read-only, on the container network, never published; a game with no address configured is not offered. Every list is `{total, offset, limit, items}`; `limit` defaults to 20 and is capped at 100 (the course and player-ranking lists may also be a bare array or `{items}`; the site accepts both). PIDs are strings. Errors are `{"error": "..."}` with 400 (bad parameter), 404, 503 (store down; no detail leaked), 501 (no object store configured: the site shows an empty list).
+OpenKart reads one JSON API per game. All are read-only, on the container network, never published; a game with no address configured is not offered. Every list is `{total, offset, limit, items}`; `limit` defaults to 20 and is capped at 100 (the course and player-ranking lists may also be a bare array or `{items}`; the site accepts both). PIDs are strings. Errors are `{"error": "..."}` with 400 (bad parameter), 404, 503 (store down; no detail leaked), 501 (feature unavailable).
 
 | Game | Env on mktv | Server | Paths | Auth |
 | --- | --- | --- | --- | --- |
@@ -40,3 +40,7 @@ Course ids per game, FACTS versus inferred:
 - **Mario Kart Wii**: `course` is wfc-common's leaderboard course id, 0 to 31 (`platforms/wii-ds/infra/wfc-common/common/mario_kart_wii.go`, 0x00 Mario Circuit to 0x1F GBA Shy Guy Beach). Fact; named on the site. `player` is a profile ID. Use `/users/{userid}/rankings` with `wfc_user_id` to resolve the linked profiles.
 - **Mario Kart 8 Deluxe**: `course` is the Ranking category; its mapping to a course is not confirmed. Deluxe uses separate 150cc and 200cc boards. `player` is the Switch principal id as a decimal string (the 16-hex network service account id read as a number), which is `switch_pid`.
 - **Mario Kart 7**: `course` is the number the game uses as the ranking category (NintendoClients: Ranking and DataStore protocols); the mapping to a course is not confirmed. Communities (NintendoClients: Mario Kart 7 communities) fill the tournaments endpoints.
+
+### Deluxe rolling upgrades
+
+Current servers classify replays by track and engine class. Older servers may report every ghost on board zero until their last game session ends. OpenKart can regroup that legacy list using the persistence slot, which matched each decoded board in the verified uploads. It keeps genuine Mario Circuit records at zero and labels missing or invalid slots as unassigned. A mixed or incomplete snapshot is left alone.

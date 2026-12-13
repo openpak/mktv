@@ -68,7 +68,8 @@ type gameHomeData struct {
 func (s *Site) gameHome(g *Game, w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 	var d gameHomeData
-	cs, err := get[items[Course]](ctx, g.api, "/courses")
+	cat, err := g.catalog(ctx)
+	cs := cat.courses
 	if err != nil {
 		s.fail(w, r, g, err)
 		return
@@ -138,7 +139,8 @@ func (s *Site) highlight(g *Game, w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *Site) courseList(g *Game, w http.ResponseWriter, r *http.Request) {
-	cs, err := get[items[Course]](r.Context(), g.api, "/courses")
+	cat, err := g.catalog(r.Context())
+	cs := cat.courses
 	if err != nil {
 		s.fail(w, r, g, err)
 		return
@@ -188,7 +190,15 @@ func (s *Site) courseView(g *Game, w http.ResponseWriter, r *http.Request) {
 	}
 	if g.Ghosts {
 		ghostPage := pageNumber(r, "ghost_page")
-		if d.Ghosts, err = getList[Object](ctx, g.api, fmt.Sprintf("/courses/%d/ghosts?%s", n, q(10, (ghostPage-1)*10, ""))); err != nil {
+		var cat catalog
+		if g.Slug == "mk8d" {
+			cat, err = g.catalog(ctx)
+			if err != nil {
+				s.fail(w, r, g, err)
+				return
+			}
+		}
+		if d.Ghosts, err = cat.ghosts(ctx, g, n, 10, (ghostPage-1)*10); err != nil {
 			s.fail(w, r, g, err)
 			return
 		}
@@ -224,7 +234,8 @@ type ghostGroup struct {
 // asks for each course that has any (in parallel; the client caches).
 func (s *Site) ghosts(g *Game, w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
-	cs, err := get[items[Course]](ctx, g.api, "/courses")
+	cat, err := g.catalog(ctx)
+	cs := cat.courses
 	if err != nil {
 		s.fail(w, r, g, err)
 		return
@@ -245,7 +256,7 @@ func (s *Site) ghosts(g *Game, w http.ResponseWriter, r *http.Request) {
 			defer wg.Done()
 			sem <- struct{}{}
 			defer func() { <-sem }()
-			p, err := getList[Object](ctx, g.api, fmt.Sprintf("/courses/%d/ghosts?%s", n, q(10, 0, "")))
+			p, err := cat.ghosts(ctx, g, n, 10, 0)
 			mu.Lock()
 			defer mu.Unlock()
 			if err != nil {

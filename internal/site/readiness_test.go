@@ -105,3 +105,28 @@ func TestReadiness(t *testing.T) {
 		}
 	}
 }
+
+func TestLegacyDeluxeSlots(t *testing.T) {
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch r.URL.Path {
+		case "/api/v1/courses":
+			fmt.Fprint(w, `{"items":[{"course":0,"ghosts":3},{"course":188,"ranked":2}]}`)
+		case "/api/v1/courses/0/ghosts":
+			fmt.Fprint(w, `{"total":3,"items":[{"id":9,"course":0,"slot":188},{"id":11,"course":0,"slot":0},{"id":12,"course":0,"slot":188}]}`)
+		default:
+			fmt.Fprint(w, `{"rows":[]}`)
+		}
+	}))
+	defer server.Close()
+	s, err := New(Config{MK8DURL: server.URL, OpenPakURL: server.URL})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, n := range []int{0, 188} {
+		w := do(s, "GET", fmt.Sprintf("/mk8d/courses/%d", n), nil)
+		b := w.Body.String()
+		if w.Code != 200 || strings.Contains(b, "/media/9") != (n == 188) || strings.Contains(b, "/media/12") != (n == 188) || strings.Contains(b, "/media/11") != (n == 0) {
+			t.Fatal(n, w.Code, b)
+		}
+	}
+}
