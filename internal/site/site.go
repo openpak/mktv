@@ -111,6 +111,7 @@ func New(cfg Config) (*Site, error) {
 	static := http.StripPrefix("/static/", http.FileServerFS(sub))
 	s.mux = http.NewServeMux()
 	s.mux.HandleFunc("GET /{$}", s.home)
+	s.mux.HandleFunc("GET /cups", s.cups)
 	s.mux.HandleFunc("GET /", func(w http.ResponseWriter, r *http.Request) { s.fail(w, r, nil, errNotFound) })
 	for _, g := range s.games {
 		s.routes(g)

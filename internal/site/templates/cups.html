@@ -1,0 +1,27 @@
+{{define "page"}}{{template "head" .}}
+<div class="page-head">
+  <p class="eyebrow">OpenPak Events</p>
+  <h1>Weekend Cups</h1>
+  <p class="lede">Scheduled official cups across Mario Kart 8, Mario Kart 8 Deluxe, and Mario Kart 7.</p>
+</div>
+{{if .Data.Down}}<p class="notice warn">Currently unreachable: {{range $i, $name := .Data.Down}}{{if $i}}, {{end}}{{$name}}{{end}}. Showing cups from responding servers.</p>{{end}}
+{{if .Data.Cups}}
+<ul class="card rows cups-list">
+{{range .Data.Cups}}<li>
+  <a class="name" href="{{.Game.Base}}/tournaments/{{.Tournament.ID}}">{{.Tournament.Name}}</a>
+  <span class="badges">
+    <span class="badge">{{.Game.Name}}</span>
+    {{if .Status}}<span class="badge {{.Tournament.StatusClass}}">{{.Status}}</span>{{end}}
+    {{if .Tournament.RepeatLabel}}<span class="badge">{{.Tournament.RepeatLabel}}</span>{{end}}
+  </span>
+  <span class="sub">
+    {{.Tournament.Participants}} player{{if ne .Tournament.Participants 1}}s{{end}}
+    {{if .Tournament.HasTeams}} · {{.Tournament.RedLabel}} {{.Tournament.RedScore}} vs {{.Tournament.BlueLabel}} {{.Tournament.BlueScore}}{{end}}
+    {{if .Tournament.Code}} · code <code>{{.Tournament.Code}}</code>{{end}}
+    {{with .Tournament.Start}} · starts {{datetime .}}{{end}}
+    {{with .Tournament.End}} · ends {{datetime .}}{{end}}
+  </span>
+</li>{{end}}
+</ul>
+{{else}}{{template "empty" "No Weekend Cups have been scheduled yet."}}{{end}}
+{{template "foot" .}}{{end}}

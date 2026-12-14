@@ -18,6 +18,7 @@ A game is offered (top bar, home cards) only when its API address is set. Mario 
 | Page (Mario Kart 8 / others) | What |
 | --- | --- |
 | `/` | the games, as cards (needs no game server) |
+| `/cups` | Weekend Cups hub aggregating official cups across configured games |
 | `/mk8`, `/mk8d`, `/mk7`, `/mkw` | one game: counts, courses, latest highlights and tournaments |
 | `/courses`, `/courses/{n}` / `/{game}/courses[/{n}]` | ranking per course (fastest first), the ghosts for it, your standing when signed in |
 | `/ghosts` / `/{game}/ghosts` | uploaded ghosts per course, with a download button (served as a file) |

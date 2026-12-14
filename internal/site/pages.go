@@ -310,12 +310,14 @@ func (s *Site) tournament(g *Game, w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	path := fmt.Sprintf("/tournaments/%d", id)
+	var reqSeason int
 	if v := r.URL.Query().Get("season"); v != "" {
 		n, err := strconv.Atoi(v)
 		if err != nil || n < 1 || n > 1<<20 {
 			s.fail(w, r, g, errNotFound)
 			return
 		}
+		reqSeason = n
 		path += "?season=" + strconv.Itoa(n)
 	}
 	t, err := get[Tournament](r.Context(), g.api, path)
@@ -326,7 +328,94 @@ func (s *Site) tournament(g *Game, w http.ResponseWriter, r *http.Request) {
 		s.fail(w, r, g, err)
 		return
 	}
-	s.render(w, r, g, 200, "tournament", t.Name, t)
+	s.render(w, r, g, 200, "tournament", t.Name, struct {
+		Tournament
+		RequestedSeason int
+	}{t, reqSeason})
+}
+
+type cupEntry struct {
+	Game       *Game
+	Tournament Tournament
+	Status     string
+}
+
+type cupsData struct {
+	Cups []cupEntry
+	Down []string
+}
+
+func cupOrder(status string) int {
+	switch status {
+	case "Live":
+		return 0
+	case "Upcoming":
+		return 1
+	case "":
+		return 2
+	default:
+		return 3
+	}
+}
+
+func cupSortTime(t Tournament) time.Time {
+	if t.Start != nil {
+		return *t.Start
+	}
+	return t.Created
+}
+
+func (s *Site) cups(w http.ResponseWriter, r *http.Request) {
+	now := time.Now().UTC()
+	var (
+		mu   sync.Mutex
+		wg   sync.WaitGroup
+		data cupsData
+	)
+	for _, g := range s.games {
+		if !g.Tournaments {
+			continue
+		}
+		wg.Add(1)
+		go func(g *Game) {
+			defer wg.Done()
+			p, err := getList[Tournament](r.Context(), g.api, "/tournaments?official=true&limit=50")
+			mu.Lock()
+			defer mu.Unlock()
+			if err != nil {
+				log.Printf("mktv: cups %s: %v", g.Slug, err)
+				data.Down = append(data.Down, g.Name)
+				return
+			}
+			for _, t := range p.Items {
+				if !t.Official {
+					continue
+				}
+				data.Cups = append(data.Cups, cupEntry{
+					Game:       g,
+					Tournament: t,
+					Status:     t.StatusAt(now),
+				})
+			}
+		}(g)
+	}
+	wg.Wait()
+	sort.Slice(data.Down, func(i, j int) bool { return data.Down[i] < data.Down[j] })
+	sort.Slice(data.Cups, func(i, j int) bool {
+		oi, oj := cupOrder(data.Cups[i].Status), cupOrder(data.Cups[j].Status)
+		if oi != oj {
+			return oi < oj
+		}
+		ti, tj := cupSortTime(data.Cups[i].Tournament), cupSortTime(data.Cups[j].Tournament)
+		if !ti.Equal(tj) {
+			return ti.After(tj)
+		}
+		if data.Cups[i].Game.Slug != data.Cups[j].Game.Slug {
+			return data.Cups[i].Game.Slug < data.Cups[j].Game.Slug
+		}
+		return data.Cups[i].Tournament.ID > data.Cups[j].Tournament.ID
+	})
+	s.render(w, r, nil, 200, "cups", "Weekend Cups", data)
 }
 
 // media serves a thumbnail or ghost file from the game's store. Only what the API lists is

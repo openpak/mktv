@@ -28,7 +28,7 @@
     <a href="/" class="brand"><img src="/static/openkart.svg?v={{.Asset}}" alt="" width="32" height="32">OpenKart</a>
     <nav aria-label="Games" class="navlinks">
       {{range .Games}}<a href="{{.Home}}" title="{{.Name}}" {{if eq $.Game .}}aria-current="page"{{end}}>{{.Console}}</a>
-      {{end}}{{if .Player}}<a href="/me" {{if eq .Path "/me"}}aria-current="page"{{end}}>Your results</a>{{end}}
+      {{end}}<a href="/cups" {{if eq .Path "/cups"}}aria-current="page"{{end}}>Cups</a>{{if .Player}}<a href="/me" {{if eq .Path "/me"}}aria-current="page"{{end}}>Your results</a>{{end}}
     </nav>
     {{if .SignIn}}<div class="ml-auto">
       {{if .Player}}
@@ -67,6 +67,7 @@
     </ul></nav>
     <nav aria-labelledby="foot-mk"><h2 id="foot-mk">OpenKart</h2><ul>
       <li><a href="/">Games</a></li>
+      <li><a href="/cups">Weekend Cups</a></li>
       {{range .Games}}<li><a href="{{.Home}}">{{.Name}}</a></li>
       {{end}}<li><a href="/about">About</a></li>
     </ul></nav>

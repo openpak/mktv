@@ -457,3 +457,51 @@ func TestStylesheetDefinesFontSans(t *testing.T) {
 		t.Error("base.css must define --font-sans (scripts/sync-css.sh)")
 	}
 }
+
+func TestWeekendCupsHubAndTournamentDetails(t *testing.T) {
+	// Default fake API has no official cups -> clean empty state.
+	sEmpty := newSite(t, "")
+	if w := do(sEmpty, "GET", "/cups", nil); w.Code != 200 || !strings.Contains(w.Body.String(), "No Weekend Cups have been scheduled yet") {
+		t.Fatalf("/cups empty: %d %s", w.Code, w.Body.String())
+	}
+
+	srv8 := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch r.URL.Path {
+		case "/api/v1/tournaments":
+			_, _ = w.Write([]byte(`{"total":2,"offset":0,"limit":50,"items":[
+				{"id":20001,"owner":"1","name":"Weekend Cup Live","official":true,"repeat_type":1,"gameset_num":12,"red_team":"Fire","blue_team":"Ice","team_scores":[420,380,0,0],"start":"2020-01-01T00:00:00Z","end":"2099-01-01T00:00:00Z","participants":14,"season":3,"created":"2026-12-01T00:00:00Z"},
+				{"id":20002,"owner":"99","name":"Player Only","official":false,"participants":2,"season":1,"created":"2026-12-01T00:00:00Z"}
+			]}`))
+		case "/api/v1/tournaments/20001":
+			_, _ = w.Write([]byte(`{"id":20001,"owner":"1","name":"Weekend Cup Live","description":"All items weekend race.","official":true,"repeat_type":1,"gameset_num":12,"battle_time":180,"red_team":"Fire","blue_team":"Ice","team_scores":[420,380,0,0],"start":"2020-01-01T00:00:00Z","end":"2099-01-01T00:00:00Z","participants":14,"season":3,"created":"2026-12-01T00:00:00Z","scores":[{"rank":1,"player":"1800000006","score":55,"team":1,"updated":"2026-12-14T12:00:00Z"}]}`))
+		default:
+			w.WriteHeader(http.StatusNotFound)
+		}
+	}))
+	defer srv8.Close()
+
+	// Also verify unreachable MK8D does not break /cups when MK8 responds.
+	s, err := New(Config{
+		Addr: ":0", OpenPakURL: "https://openpak.org",
+		APIURL: srv8.URL, MK8DURL: "http://127.0.0.1:1",
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	w := do(s, "GET", "/cups", nil)
+	body := w.Body.String()
+	if w.Code != 200 || !strings.Contains(body, "Weekend Cup Live") || strings.Contains(body, "Player Only") ||
+		!strings.Contains(body, "Mario Kart 8") || !strings.Contains(body, "Live") ||
+		!strings.Contains(body, "Mario Kart 8 Deluxe") || !strings.Contains(body, "Fire 420 vs Ice 380") {
+		t.Fatalf("/cups body mismatch (%d): %s", w.Code, body)
+	}
+
+	tw := do(s, "GET", "/tournaments/20001?season=2", nil)
+	tb := tw.Body.String()
+	if tw.Code != 200 || !strings.Contains(tb, "Official Cup") || !strings.Contains(tb, "Weekly") ||
+		!strings.Contains(tb, "12 races") || !strings.Contains(tb, "Fire (420) vs Ice (380)") ||
+		!strings.Contains(tb, `<td>Fire</td>`) || !strings.Contains(tb, `href="/tournaments/20001"`) ||
+		strings.Contains(tb, "<form") {
+		t.Fatalf("/tournaments/20001 body mismatch (%d): %s", tw.Code, tb)
+	}
+}

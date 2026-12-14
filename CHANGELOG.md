@@ -1,5 +1,12 @@
 # Changelog — OpenKart (mktv)
 
+## v0.7.0 — 2026-12-14
+
+- **Weekend Cups hub & extended tournament views**:
+  - Extended `Tournament` DTO backward-compatibly with `official`, `repeat_type`, `gameset_num`, `icon_type`, `battle_time`, `red_team`, `blue_team`, `start_daytime`/`start_time`/`end_daytime`/`end_time`, `attributes`, and `team_scores`.
+  - Added `/cups` Weekend Cups hub page (linked in top nav and footer) aggregating official cups across Mario Kart 8, Mario Kart 8 Deluxe, and Mario Kart 7 with status pills (`Upcoming`, `Live`, `Ended`) and team totals.
+  - Enhanced `/tournaments` and `/tournaments/{id}` templates with official badges, status pills, recurrence/ruleset facts, Red vs Blue team score breakdowns, per-row team names, and season navigation links.
+
 ## v0.3.4 — 2026-11-04
 
 - Tests no longer reach the live openpak.org rankings API (v0.3.3's release build failed on it); the phone dropdown from v0.3.3 ships in this release.

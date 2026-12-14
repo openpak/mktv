@@ -76,12 +76,117 @@ type Tournament struct {
 	Name         string     `json:"name"`
 	Description  string     `json:"description"`
 	Code         string     `json:"community_code"`
+	Official     bool       `json:"official,omitempty"`
+	RepeatType   int        `json:"repeat_type,omitempty"`
+	GamesetNum   int        `json:"gameset_num,omitempty"`
+	IconType     int        `json:"icon_type,omitempty"`
+	BattleTime   int        `json:"battle_time,omitempty"`
+	RedTeam      string     `json:"red_team,omitempty"`
+	BlueTeam     string     `json:"blue_team,omitempty"`
+	StartDaytime int        `json:"start_daytime,omitempty"`
+	StartTime    int        `json:"start_time,omitempty"`
+	EndDaytime   int        `json:"end_daytime,omitempty"`
+	EndTime      int        `json:"end_time,omitempty"`
+	Attributes   []int64    `json:"attributes,omitempty"`
+	TeamScores   []int64    `json:"team_scores,omitempty"`
 	Start        *time.Time `json:"start"`
 	End          *time.Time `json:"end"`
 	Participants int64      `json:"participants"`
 	Season       int64      `json:"season"`
 	Created      time.Time  `json:"created"`
 	Scores       []Score    `json:"scores"`
+}
+
+// Status reports "Upcoming", "Live", or "Ended" when timestamps are present, or "" otherwise.
+func (t Tournament) Status() string {
+	return t.StatusAt(time.Now().UTC())
+}
+
+// StatusAt reports the tournament lifecycle status at a reference time.
+func (t Tournament) StatusAt(now time.Time) string {
+	if t.Start == nil && t.End == nil {
+		return ""
+	}
+	if t.End != nil && !now.Before(*t.End) {
+		return "Ended"
+	}
+	if t.Start != nil && now.Before(*t.Start) {
+		return "Upcoming"
+	}
+	return "Live"
+}
+
+// StatusClass returns the CSS class suffix for Status.
+func (t Tournament) StatusClass() string {
+	return strings.ToLower(t.Status())
+}
+
+// RepeatLabel returns a human-readable recurrence label.
+func (t Tournament) RepeatLabel() string {
+	switch t.RepeatType {
+	case 0:
+		if t.Official || t.Start != nil || t.End != nil {
+			return "One-off"
+		}
+		return ""
+	case 1:
+		return "Weekly"
+	case 2:
+		return "Monthly"
+	case 3:
+		return "Daily"
+	default:
+		return fmt.Sprintf("Recurring (%d)", t.RepeatType)
+	}
+}
+
+// HasTeams reports whether team names or non-zero team totals are available.
+func (t Tournament) HasTeams() bool {
+	if t.RedTeam != "" || t.BlueTeam != "" {
+		return true
+	}
+	return len(t.TeamScores) >= 2 && (t.TeamScores[0] > 0 || t.TeamScores[1] > 0)
+}
+
+func (t Tournament) RedLabel() string {
+	if t.RedTeam != "" {
+		return t.RedTeam
+	}
+	return "Red team"
+}
+
+func (t Tournament) BlueLabel() string {
+	if t.BlueTeam != "" {
+		return t.BlueTeam
+	}
+	return "Blue team"
+}
+
+func (t Tournament) RedScore() int64 {
+	if len(t.TeamScores) > 0 {
+		return t.TeamScores[0]
+	}
+	return 0
+}
+
+func (t Tournament) BlueScore() int64 {
+	if len(t.TeamScores) > 1 {
+		return t.TeamScores[1]
+	}
+	return 0
+}
+
+func (t Tournament) TeamLabel(teamID int) string {
+	switch teamID {
+	case 1:
+		return t.RedLabel()
+	case 2:
+		return t.BlueLabel()
+	case 0:
+		return ""
+	default:
+		return fmt.Sprintf("Team %d", teamID)
+	}
 }
 
 type Page[T any] struct {
