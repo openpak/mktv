@@ -1,5 +1,9 @@
 # Changelog — OpenKart (mktv)
 
+## v0.7.2 — 2026-12-14
+
+- Handle termination during service restarts. Allow active requests up to six seconds to finish. Long-lived connections can close at the deadline.
+
 ## v0.7.1 — 2026-12-14
 
 - **Team ID label fix**: Fixed `Tournament.TeamLabel` so team ID `0` renders `RedLabel` and team ID `1` renders `BlueLabel`, matching Mario Kart 8 and Mario Kart 8 Deluxe team score records.

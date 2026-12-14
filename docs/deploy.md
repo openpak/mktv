@@ -34,3 +34,9 @@ Check: `curl https://kart.openpak.org/healthz` answers `ok mktv`.
 ## Monitoring
 
 `GET /healthz` checks the process. `GET /readyz` checks every configured title, including the tournament or community list and Wii U highlights. When data exists, it samples a populated public ranking and a ghost download per game. It discards the bytes and checks the attachment length. Results are shared for 45 seconds. Production expects HTTP 200 and `ok 4 games`. An upstream failure returns 503.
+
+## Process termination
+
+Send `SIGTERM` or `SIGINT` and allow at least ten seconds before forcing a stop.
+Allow active requests up to six seconds to finish. Long-lived connections can close at the deadline.
+Check the service logs before retrying interrupted writes.
