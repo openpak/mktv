@@ -473,7 +473,7 @@ func TestWeekendCupsHubAndTournamentDetails(t *testing.T) {
 				{"id":20002,"owner":"99","name":"Player Only","official":false,"participants":2,"season":1,"created":"2026-12-01T00:00:00Z"}
 			]}`))
 		case "/api/v1/tournaments/20001":
-			_, _ = w.Write([]byte(`{"id":20001,"owner":"1","name":"Weekend Cup Live","description":"All items weekend race.","official":true,"repeat_type":1,"gameset_num":12,"battle_time":180,"red_team":"Fire","blue_team":"Ice","team_scores":[420,380,0,0],"start":"2020-01-01T00:00:00Z","end":"2099-01-01T00:00:00Z","participants":14,"season":3,"created":"2026-12-01T00:00:00Z","scores":[{"rank":1,"player":"1800000006","score":55,"team":1,"updated":"2026-12-14T12:00:00Z"}]}`))
+			_, _ = w.Write([]byte(`{"id":20001,"owner":"1","name":"Weekend Cup Live","description":"All items weekend race.","official":true,"repeat_type":1,"gameset_num":12,"battle_time":180,"red_team":"Fire","blue_team":"Ice","team_scores":[420,380,0,0],"start":"2020-01-01T00:00:00Z","end":"2099-01-01T00:00:00Z","participants":14,"season":3,"created":"2026-12-01T00:00:00Z","scores":[{"rank":1,"player":"1800000006","score":55,"team":0,"updated":"2026-12-14T12:00:00Z"},{"rank":2,"player":"1800000007","score":45,"team":1,"updated":"2026-12-14T12:00:00Z"}]}`))
 		default:
 			w.WriteHeader(http.StatusNotFound)
 		}
@@ -500,7 +500,7 @@ func TestWeekendCupsHubAndTournamentDetails(t *testing.T) {
 	tb := tw.Body.String()
 	if tw.Code != 200 || !strings.Contains(tb, "Official Cup") || !strings.Contains(tb, "Weekly") ||
 		!strings.Contains(tb, "12 races") || !strings.Contains(tb, "Fire (420) vs Ice (380)") ||
-		!strings.Contains(tb, `<td>Fire</td>`) || !strings.Contains(tb, `href="/tournaments/20001"`) ||
+		!strings.Contains(tb, `<td>Fire</td>`) || !strings.Contains(tb, `<td>Ice</td>`) || !strings.Contains(tb, `href="/tournaments/20001"`) ||
 		strings.Contains(tb, "<form") {
 		t.Fatalf("/tournaments/20001 body mismatch (%d): %s", tw.Code, tb)
 	}

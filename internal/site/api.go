@@ -178,12 +178,10 @@ func (t Tournament) BlueScore() int64 {
 
 func (t Tournament) TeamLabel(teamID int) string {
 	switch teamID {
-	case 1:
-		return t.RedLabel()
-	case 2:
-		return t.BlueLabel()
 	case 0:
-		return ""
+		return t.RedLabel()
+	case 1:
+		return t.BlueLabel()
 	default:
 		return fmt.Sprintf("Team %d", teamID)
 	}

@@ -1,5 +1,9 @@
 # Changelog — OpenKart (mktv)
 
+## v0.7.1 — 2026-12-14
+
+- **Team ID label fix**: Fixed `Tournament.TeamLabel` so team ID `0` renders `RedLabel` and team ID `1` renders `BlueLabel`, matching Mario Kart 8 and Mario Kart 8 Deluxe team score records.
+
 ## v0.7.0 — 2026-12-14
 
 - **Weekend Cups hub & extended tournament views**:
