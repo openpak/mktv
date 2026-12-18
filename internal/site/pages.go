@@ -408,6 +408,9 @@ func (s *Site) cups(w http.ResponseWriter, r *http.Request) {
 		}
 		ti, tj := cupSortTime(data.Cups[i].Tournament), cupSortTime(data.Cups[j].Tournament)
 		if !ti.Equal(tj) {
+			if data.Cups[i].Status == "Upcoming" {
+				return ti.Before(tj)
+			}
 			return ti.After(tj)
 		}
 		if data.Cups[i].Game.Slug != data.Cups[j].Game.Slug {

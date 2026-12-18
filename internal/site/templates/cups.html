@@ -2,7 +2,7 @@
 <div class="page-head">
   <p class="eyebrow">OpenPak Events</p>
   <h1>Weekend Cups</h1>
-  <p class="lede">Scheduled official cups across Mario Kart 8, Mario Kart 8 Deluxe, and Mario Kart 7.</p>
+  <p class="lede">Scheduled official cups across Mario Kart 8 and Mario Kart 8 Deluxe.</p>
 </div>
 {{if .Data.Down}}<p class="notice warn">Currently unreachable: {{range $i, $name := .Data.Down}}{{if $i}}, {{end}}{{$name}}{{end}}. Showing cups from responding servers.</p>{{end}}
 {{if .Data.Cups}}
@@ -17,7 +17,7 @@
   <span class="sub">
     {{.Tournament.Participants}} player{{if ne .Tournament.Participants 1}}s{{end}}
     {{if .Tournament.HasTeams}} · {{.Tournament.RedLabel}} {{.Tournament.RedScore}} vs {{.Tournament.BlueLabel}} {{.Tournament.BlueScore}}{{end}}
-    {{if .Tournament.Code}} · code <code>{{.Tournament.Code}}</code>{{end}}
+    {{if .Tournament.Code}} · code <code>{{.Tournament.FormattedCode}}</code>{{end}}
     {{with .Tournament.Start}} · starts {{datetime .}}{{end}}
     {{with .Tournament.End}} · ends {{datetime .}}{{end}}
   </span>

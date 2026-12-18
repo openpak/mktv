@@ -9,7 +9,7 @@
   {{if .Data.Description}}<p>{{.Data.Description}}</p>{{end}}
 </div>
 <dl class="card facts">
-  {{if .Data.Code}}<dt>Community code</dt><dd><code>{{.Data.Code}}</code></dd>{{end}}
+  {{if .Data.Code}}<dt>Community code</dt><dd><code>{{.Data.FormattedCode}}</code></dd>{{end}}
   <dt>Host</dt><dd>{{if .Data.Official}}OpenPak{{else}}{{who .Player .Game .Data.Owner ""}}{{end}}</dd>
   <dt>Players</dt><dd>{{.Data.Participants}}</dd>
   {{if .Data.RepeatLabel}}<dt>Schedule</dt><dd>{{.Data.RepeatLabel}}{{if gt .Data.GamesetNum 0}} · {{.Data.GamesetNum}} races{{end}}{{if gt .Data.BattleTime 0}} · {{.Data.BattleTime}}s{{end}}</dd>{{end}}

@@ -97,6 +97,20 @@ type Tournament struct {
 	Scores       []Score    `json:"scores"`
 }
 
+// FormattedCode returns a 12-digit ASCII community code grouped as XXXX-XXXX-XXXX,
+// leaving other values unchanged.
+func (t Tournament) FormattedCode() string {
+	if len(t.Code) != 12 {
+		return t.Code
+	}
+	for i := 0; i < len(t.Code); i++ {
+		if t.Code[i] < '0' || t.Code[i] > '9' {
+			return t.Code
+		}
+	}
+	return t.Code[0:4] + "-" + t.Code[4:8] + "-" + t.Code[8:12]
+}
+
 // Status reports "Upcoming", "Live", or "Ended" when timestamps are present, or "" otherwise.
 func (t Tournament) Status() string {
 	return t.StatusAt(time.Now().UTC())

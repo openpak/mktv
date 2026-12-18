@@ -468,12 +468,16 @@ func TestWeekendCupsHubAndTournamentDetails(t *testing.T) {
 	srv8 := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
 		case "/api/v1/tournaments":
-			_, _ = w.Write([]byte(`{"total":2,"offset":0,"limit":50,"items":[
-				{"id":20001,"owner":"1","name":"Weekend Cup Live","official":true,"repeat_type":1,"gameset_num":12,"red_team":"Fire","blue_team":"Ice","team_scores":[420,380,0,0],"start":"2020-01-01T00:00:00Z","end":"2099-01-01T00:00:00Z","participants":14,"season":3,"created":"2026-12-01T00:00:00Z"},
-				{"id":20002,"owner":"99","name":"Player Only","official":false,"participants":2,"season":1,"created":"2026-12-01T00:00:00Z"}
+			_, _ = w.Write([]byte(`{"total":6,"offset":0,"limit":50,"items":[
+				{"id":20001,"owner":"1","name":"Weekend Cup Live","community_code":"123456789012","official":true,"repeat_type":1,"gameset_num":12,"red_team":"Fire","blue_team":"Ice","team_scores":[420,380,0,0],"start":"2020-01-01T00:00:00Z","end":"2099-01-01T00:00:00Z","participants":14,"season":3,"created":"2026-12-01T00:00:00Z"},
+				{"id":20002,"owner":"99","name":"Player Only","official":false,"participants":2,"season":1,"created":"2026-12-01T00:00:00Z"},
+				{"id":20003,"owner":"1","name":"Upcoming Later","community_code":"ABC-123","official":true,"start":"2099-02-01T00:00:00Z","end":"2099-02-02T00:00:00Z","participants":1,"season":1,"created":"2026-12-01T00:00:00Z"},
+				{"id":20004,"owner":"1","name":"Upcoming Soon","official":true,"start":"2099-01-10T00:00:00Z","end":"2099-01-11T00:00:00Z","participants":2,"season":1,"created":"2026-12-01T00:00:00Z"},
+				{"id":20005,"owner":"1","name":"Ended Older","official":true,"start":"2021-01-01T00:00:00Z","end":"2021-01-02T00:00:00Z","participants":3,"season":1,"created":"2021-01-01T00:00:00Z"},
+				{"id":20006,"owner":"1","name":"Ended Newer","official":true,"start":"2022-01-01T00:00:00Z","end":"2022-01-02T00:00:00Z","participants":4,"season":1,"created":"2022-01-01T00:00:00Z"}
 			]}`))
 		case "/api/v1/tournaments/20001":
-			_, _ = w.Write([]byte(`{"id":20001,"owner":"1","name":"Weekend Cup Live","description":"All items weekend race.","official":true,"repeat_type":1,"gameset_num":12,"battle_time":180,"red_team":"Fire","blue_team":"Ice","team_scores":[420,380,0,0],"start":"2020-01-01T00:00:00Z","end":"2099-01-01T00:00:00Z","participants":14,"season":3,"created":"2026-12-01T00:00:00Z","scores":[{"rank":1,"player":"1800000006","score":55,"team":0,"updated":"2026-12-14T12:00:00Z"},{"rank":2,"player":"1800000007","score":45,"team":1,"updated":"2026-12-14T12:00:00Z"}]}`))
+			_, _ = w.Write([]byte(`{"id":20001,"owner":"1","name":"Weekend Cup Live","description":"All items weekend race.","community_code":"123456789012","official":true,"repeat_type":1,"gameset_num":12,"battle_time":180,"red_team":"Fire","blue_team":"Ice","team_scores":[420,380,0,0],"start":"2020-01-01T00:00:00Z","end":"2099-01-01T00:00:00Z","participants":14,"season":3,"created":"2026-12-01T00:00:00Z","scores":[{"rank":1,"player":"1800000006","score":55,"team":0,"updated":"2026-12-14T12:00:00Z"},{"rank":2,"player":"1800000007","score":45,"team":1,"updated":"2026-12-14T12:00:00Z"}]}`))
 		default:
 			w.WriteHeader(http.StatusNotFound)
 		}
@@ -490,18 +494,55 @@ func TestWeekendCupsHubAndTournamentDetails(t *testing.T) {
 	}
 	w := do(s, "GET", "/cups", nil)
 	body := w.Body.String()
+	wantLede := "Scheduled official cups across Mario Kart 8 and Mario Kart 8 Deluxe."
 	if w.Code != 200 || !strings.Contains(body, "Weekend Cup Live") || strings.Contains(body, "Player Only") ||
+		!strings.Contains(body, wantLede) || strings.Contains(body, "Mario Kart 7") ||
 		!strings.Contains(body, "Mario Kart 8") || !strings.Contains(body, "Live") ||
-		!strings.Contains(body, "Mario Kart 8 Deluxe") || !strings.Contains(body, "Fire 420 vs Ice 380") {
+		!strings.Contains(body, "Mario Kart 8 Deluxe") || !strings.Contains(body, "Fire 420 vs Ice 380") ||
+		!strings.Contains(body, "<code>1234-5678-9012</code>") || strings.Contains(body, "<code>123456789012</code>") ||
+		!strings.Contains(body, "<code>ABC-123</code>") {
 		t.Fatalf("/cups body mismatch (%d): %s", w.Code, body)
+	}
+	order := []string{"Weekend Cup Live", "Upcoming Soon", "Upcoming Later", "Ended Newer", "Ended Older"}
+	prev := -1
+	for _, name := range order {
+		idx := strings.Index(body, name)
+		if idx <= prev {
+			t.Fatalf("/cups order mismatch around %q (idx %d, prev %d): %s", name, idx, prev, body)
+		}
+		prev = idx
+	}
+
+	lw := do(s, "GET", "/tournaments", nil)
+	if lb := lw.Body.String(); lw.Code != 200 || !strings.Contains(lb, "<code>1234-5678-9012</code>") ||
+		strings.Contains(lb, "<code>123456789012</code>") || !strings.Contains(lb, "<code>ABC-123</code>") {
+		t.Fatalf("/tournaments body mismatch (%d): %s", lw.Code, lb)
 	}
 
 	tw := do(s, "GET", "/tournaments/20001?season=2", nil)
 	tb := tw.Body.String()
 	if tw.Code != 200 || !strings.Contains(tb, "Official Cup") || !strings.Contains(tb, "Weekly") ||
+		!strings.Contains(tb, "<code>1234-5678-9012</code>") || strings.Contains(tb, "<code>123456789012</code>") ||
 		!strings.Contains(tb, "12 races") || !strings.Contains(tb, "Fire (420) vs Ice (380)") ||
 		!strings.Contains(tb, `<td>Fire</td>`) || !strings.Contains(tb, `<td>Ice</td>`) || !strings.Contains(tb, `href="/tournaments/20001"`) ||
 		strings.Contains(tb, "<form") {
 		t.Fatalf("/tournaments/20001 body mismatch (%d): %s", tw.Code, tb)
+	}
+}
+
+func TestTournamentFormattedCode(t *testing.T) {
+	for in, want := range map[string]string{
+		"":               "",
+		"12345678901":    "12345678901",
+		"123456789012":   "1234-5678-9012",
+		"000012349999":   "0000-1234-9999",
+		"1234567890123":  "1234567890123",
+		"12345678901a":   "12345678901a",
+		"1234-5678-9012": "1234-5678-9012",
+		"１２３４":           "１２３４",
+	} {
+		if got := (Tournament{Code: in}).FormattedCode(); got != want {
+			t.Errorf("FormattedCode(%q) = %q, want %q", in, got, want)
+		}
 	}
 }
