@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- **MK8 (Wii U) rule badges & layout polish**: Render verified Mario Kart 8 (Wii U) tournament rule badges (`150cc Grand Prix`, `No Teams`/`Team Game`, `All Vehicles`) from `attributes[1]`, `attributes[4]`, and `attributes[5]`, and add vertical spacing around `.table-wrap` and section `<h3>` headings on `/me`.
 - **Mario Kart Wii competitions**: Enable Competitions (`TournamentsLabel: "Competitions"`) for Mario Kart Wii on `/mkw`, `/mkw/tournaments`, and `/mkw/tournaments/{id}` (excluding `mkw` from `/cups` and validating competition IDs `32`–`32767`), with `/readyz` decoding `/tournaments?limit=1` as `Page[json.RawMessage]`.
 - **Player tournament standings**: Pass `?player=<pid>` to `/tournaments/{id}` when signed in on MK8/MK8D and show a highlighted `Your standing` banner when `my_score` is returned for a player not on the current leaderboard page; query optional `GET /players/{pid}/tournaments?limit=50` on `/me` to render a `Tournament standings` table (ignoring unavailable/non-fatal errors).
 - **Local time, `og:image`, MKW ghost details & `/cups` pagination**:

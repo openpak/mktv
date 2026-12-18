@@ -852,8 +852,8 @@ func TestTournamentLeaderboardPaginationAndRuleBadges(t *testing.T) {
 	if !slices.Equal(teamBadges, []string{"Team Game"}) {
 		t.Fatalf("mk8d team badges = %v", teamBadges)
 	}
-	if got := (Tournament{Attributes: []int64{1, 3, 1, 1, 1}}).RuleBadges("mk8"); got != nil {
-		t.Fatalf("mk8 badges = %v, want nil", got)
+	if got := (Tournament{Attributes: []int64{1, 3, 3, 1, 1, 1}}).RuleBadges("mk7"); got != nil {
+		t.Fatalf("mk7 badges = %v, want nil", got)
 	}
 
 	var gotQuery string
@@ -1115,5 +1115,135 @@ func TestAPIClientCacheEvictionAndCoalescing(t *testing.T) {
 	wg.Wait()
 	if got := hits.Load(); got != 1 {
 		t.Errorf("upstream hits = %d, want 1", got)
+	}
+}
+
+func TestMK8RuleBadgesAndLabels(t *testing.T) {
+	cases := []struct {
+		name  string
+		slug  string
+		attrs []int64
+		want  []string
+	}{
+		{
+			name:  "mk8 default solo 20 attrs",
+			slug:  "mk8",
+			attrs: []int64{1, 3, 3, 1, 1, 1, 1, 1, 1, 3, 1, 3, 1, 1, 0, 0, 0, 0, 0, 0},
+			want:  []string{"150cc Grand Prix", "No Teams", "All Vehicles"},
+		},
+		{
+			name:  "mk8 team cup",
+			slug:  "mk8",
+			attrs: []int64{1, 3, 3, 1, 2, 1, 1, 1, 1, 3, 1, 3, 1, 1, 0, 0, 0, 0, 0, 0},
+			want:  []string{"150cc Grand Prix", "Team Game", "All Vehicles"},
+		},
+		{
+			name:  "mk8 ignores mk8d team index a[3] and unknown mode/vehicle",
+			slug:  "mk8",
+			attrs: []int64{1, 5, 3, 2, 1, 2},
+			want:  []string{"No Teams"},
+		},
+		{
+			name:  "mk8 short slice omits missing indices",
+			slug:  "mk8",
+			attrs: []int64{1, 3, 3, 1, 1},
+			want:  []string{"150cc Grand Prix", "No Teams"},
+		},
+		{
+			name:  "mk8 unknown or empty attributes return nil",
+			slug:  "mk8",
+			attrs: []int64{1, 0, 0, 1, 0, 0},
+			want:  nil,
+		},
+		{
+			name:  "mk8 nil attributes",
+			slug:  "mk8",
+			attrs: nil,
+			want:  nil,
+		},
+		{
+			name:  "mk8d unchanged",
+			slug:  "mk8d",
+			attrs: []int64{1, 3, 1, 1, 1, 1, 1, 1, 3, 1, 1},
+			want:  []string{"150cc Grand Prix", "No Teams", "All Vehicles"},
+		},
+		{
+			name:  "mkw returns nil",
+			slug:  "mkw",
+			attrs: []int64{1, 3, 3, 1, 1, 1},
+			want:  nil,
+		},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			got := (Tournament{Attributes: tc.attrs}).RuleBadges(tc.slug)
+			if !slices.Equal(got, tc.want) {
+				t.Fatalf("RuleBadges(%q, %v) = %v, want %v", tc.slug, tc.attrs, got, tc.want)
+			}
+		})
+	}
+
+	cup := Tournament{RepeatType: 3, GamesetNum: 5}
+	if got := cup.RepeatLabel(); got != "One-off" {
+		t.Errorf("RepeatLabel(3) = %q, want One-off", got)
+	}
+	if got := cup.GamesetLabel(); got != "12 races" {
+		t.Errorf("GamesetLabel(5) = %q, want 12 races", got)
+	}
+
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch r.URL.Path {
+		case "/api/v1/tournaments/900001":
+			fmt.Fprint(w, `{"id":900001,"owner":"1","name":"Winter Kickoff Cup","official":true,"season":1,"repeat_type":3,"gameset_num":5,"attributes":[1,3,3,1,1,1,1,1,1,3,1,3,1,1,0,0,0,0,0,0],"scores":[]}`)
+		case "/api/v1/tournaments/900002":
+			fmt.Fprint(w, `{"id":900002,"owner":"1","name":"Fire vs Snow Cup","official":true,"season":1,"repeat_type":3,"gameset_num":5,"red_team":"Fire","blue_team":"Snow","attributes":[1,3,3,1,2,1,1,1,1,3,1,3,1,1,0,0,0,0,0,0],"scores":[]}`)
+		case "/api/v1/objects/10":
+			fmt.Fprint(w, `{"id":10,"owner":"42","owner_name":"Peach","name":"Final Lap","size":1024,"data_type":1,"created":"2026-12-10T00:00:00Z","updated":"2026-12-10T00:00:00Z"}`)
+		case "/api/v1/objects/11":
+			fmt.Fprint(w, `{"id":11,"owner":"42","name":"","size":1024,"data_type":1,"created":"2026-12-10T00:00:00Z","updated":"2026-12-10T00:00:00Z"}`)
+		case "/api/v1/courses":
+			fmt.Fprint(w, `{"items":[{"course":16,"ranked":0,"ghosts":2}]}`)
+		case "/api/v1/courses/16/rankings":
+			fmt.Fprint(w, `{"total":0,"offset":0,"limit":20,"items":[]}`)
+		case "/api/v1/courses/16/ghosts":
+			fmt.Fprint(w, `{"total":2,"offset":0,"limit":10,"items":[{"id":20,"owner":"50","owner_name":"Toad","name":"raw-slot","size":512,"updated":"2026-12-10T00:00:00Z"},{"id":21,"owner":"51","name":"","size":512,"updated":"2026-12-10T00:00:00Z"}]}`)
+		default:
+			http.NotFound(w, r)
+		}
+	}))
+	defer srv.Close()
+
+	s, err := New(Config{APIURL: srv.URL, OpenPakURL: srv.URL})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	b1 := do(s, "GET", "/tournaments/900001", nil).Body.String()
+	for _, want := range []string{"One-off · 12 races", "150cc Grand Prix", "No Teams", "All Vehicles"} {
+		if !strings.Contains(b1, want) {
+			t.Errorf("/tournaments/900001 missing %q in %s", want, b1)
+		}
+	}
+	b2 := do(s, "GET", "/tournaments/900002", nil).Body.String()
+	for _, want := range []string{"150cc Grand Prix", "Team Game", "All Vehicles"} {
+		if !strings.Contains(b2, want) {
+			t.Errorf("/tournaments/900002 missing %q in %s", want, b2)
+		}
+	}
+
+	// Highlight with and without OwnerName / Name.
+	h1 := do(s, "GET", "/highlights/10", nil).Body.String()
+	if !strings.Contains(h1, "<h1>Final Lap</h1>") || !strings.Contains(h1, "<dd>Peach</dd>") {
+		t.Errorf("/highlights/10 unexpected rendering: %s", h1)
+	}
+	h2 := do(s, "GET", "/highlights/11", nil).Body.String()
+	if !strings.Contains(h2, "<h1>Highlight 11</h1>") || !strings.Contains(h2, "<dd>Player 42</dd>") {
+		t.Errorf("/highlights/11 unexpected rendering: %s", h2)
+	}
+
+	// Course ghost rows with OwnerName vs empty OwnerName/Name.
+	c1 := do(s, "GET", "/courses/16", nil).Body.String()
+	if !strings.Contains(c1, `<span class="name">Toad</span>`) || strings.Contains(c1, "raw-slot") || !strings.Contains(c1, `<span class="name">Player 51</span>`) {
+		t.Errorf("/courses/16 unexpected ghost rendering: %s", c1)
 	}
 }

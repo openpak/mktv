@@ -45,7 +45,8 @@ table { border-collapse: collapse; width: 100%; }
 .rows li { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem 1rem; }
 .rows .sub { margin-right: auto; }
 .card.rows { padding: .25rem 1.1rem; }
-.table-wrap { overflow-x: auto; }
+.table-wrap { overflow-x: auto; margin-bottom: 1rem; }
+main h3 { margin: 1.5rem 0 .5rem; }
 th, td { padding: .6rem 1rem; text-align: left; border-bottom: 1px solid var(--line); }
 tbody tr:last-child td { border-bottom: 0; }
 th { font-family: var(--font-ui); font-size: .85rem; color: var(--muted); font-weight: 700; }

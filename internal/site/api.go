@@ -233,8 +233,8 @@ func (t Tournament) RepeatLabel() string {
 }
 
 // GamesetLabel returns a human-readable race-count label for verified gameset_num
-// values. MK8D stores an enum index (5 = 12 races) rather than a literal count;
-// 12 is kept for legacy cups that store the literal race count.
+// values. MK8 and MK8D store an enum index (5 = 12 races) rather than a literal
+// count; 12 is kept for legacy cups that store the literal race count.
 func (t Tournament) GamesetLabel() string {
 	switch t.GamesetNum {
 	case 5, 12:
@@ -294,23 +294,45 @@ func (t Tournament) TeamLabel(teamID int) string {
 // RuleBadges returns labels for strictly verified tournament attribute values.
 // Unverified or unknown values are omitted.
 func (t Tournament) RuleBadges(slug string) []string {
-	if slug != "mk8d" || len(t.Attributes) == 0 {
+	a := t.Attributes
+	if len(a) == 0 {
 		return nil
 	}
 	var out []string
-	if len(t.Attributes) > 1 && t.Attributes[1] == 3 {
-		out = append(out, "150cc Grand Prix")
-	}
-	if len(t.Attributes) > 3 {
-		switch t.Attributes[3] {
-		case 1:
-			out = append(out, "No Teams")
-		case 2:
-			out = append(out, "Team Game")
+	switch slug {
+	case "mk8":
+		// Live MK8 (Wii U) capture and nex verifyTournament: a[1] is mode (3 = 150cc
+		// Grand Prix), a[2] is the Wii U courses/DLC slot, a[4] is teams (1 = No Teams,
+		// 2 = Team Game), and a[5] is vehicles (sole {1,2,3} enum; 1 = All Vehicles).
+		if len(a) > 1 && a[1] == 3 {
+			out = append(out, "150cc Grand Prix")
 		}
-	}
-	if len(t.Attributes) > 4 && t.Attributes[4] == 1 {
-		out = append(out, "All Vehicles")
+		if len(a) > 4 {
+			switch a[4] {
+			case 1:
+				out = append(out, "No Teams")
+			case 2:
+				out = append(out, "Team Game")
+			}
+		}
+		if len(a) > 5 && a[5] == 1 {
+			out = append(out, "All Vehicles")
+		}
+	case "mk8d":
+		if len(a) > 1 && a[1] == 3 {
+			out = append(out, "150cc Grand Prix")
+		}
+		if len(a) > 3 {
+			switch a[3] {
+			case 1:
+				out = append(out, "No Teams")
+			case 2:
+				out = append(out, "Team Game")
+			}
+		}
+		if len(a) > 4 && a[4] == 1 {
+			out = append(out, "All Vehicles")
+		}
 	}
 	return out
 }
