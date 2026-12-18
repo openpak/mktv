@@ -8,7 +8,7 @@
 {{if .Data.Unsupported}}{{template "empty" "This feature is unavailable on this server."}}{{else if .Data.Groups}}
 {{range .Data.Groups}}
 <h2><a href="{{$.Game.Base}}/courses/{{.Course}}#ghosts">{{course $.Game .Course}}</a> <small class="muted">{{.Total}} ghost{{if ne .Total 1}}s{{end}}</small></h2>
-<ul class="card rows">{{range .Items}}<li><span class="name">{{who $.Player $.Game .Owner .Name}}</span><span class="sub">{{if .Time}}{{.Time}} · {{end}}{{if eq $.Game.Slug "mkw"}}{{with .Combo}}{{.}} · {{end}}{{end}}{{bytes .Size}} · {{agoHTML .Updated}}</span><a class="btn" href="{{$.Game.Base}}/media/{{.ID}}" download>Download ghost</a></li>{{end}}</ul>
+<ul class="card rows">{{range .Items}}<li><span class="name">{{who $.Player $.Game .Owner (or .OwnerName .Name)}}</span><span class="sub">{{if .Time}}{{.Time}} · {{end}}{{if eq $.Game.Slug "mkw"}}{{with .Combo}}{{.}} · {{end}}{{end}}{{bytes .Size}} · {{agoHTML .Updated}}</span><a class="btn" href="{{$.Game.Base}}/media/{{.ID}}" download>Download ghost</a></li>{{end}}</ul>
 {{if gt .Total (len .Items)}}<p><a class="link-arrow" href="{{$.Game.Base}}/courses/{{.Course}}#ghosts">Browse all {{.Total}} ghosts</a></p>{{end}}
 {{end}}
 <p class="hint">Ghost files are in the game's own format; they play back in {{.Game.Name}}, not in a browser.</p>
