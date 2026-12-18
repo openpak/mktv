@@ -1,6 +1,6 @@
 # Deploy
 
-One container, `ghcr.io/openpak/mktv`, on the `openpak.network` podman network, quadlet `openpak-mktv.container`. Releasing is tagging `vX.Y.Z`; `release.yml` builds amd64 and arm64 and the host's auto-update rolls `:latest`.
+One container, `ghcr.io/openpak/mktv`, on the `openpak.network` podman network, quadlet `openpak-mktv.container`. Pushing to `main` triggers `release.yml` to build amd64 and arm64 and publish `:latest` and `:sha-<short>`, which the host's auto-update rolls. `vX.Y.Z` tags are reserved for intentional versioned releases and also publish semver tags.
 
 ```
 Image=ghcr.io/openpak/mktv:latest
@@ -33,7 +33,7 @@ Check: `curl https://kart.openpak.org/healthz` answers `ok mktv`.
 
 ## Monitoring
 
-`GET /healthz` checks the process. `GET /readyz` checks every configured title, including the tournament or community list and Wii U highlights. When data exists, it samples a populated public ranking and a ghost download per game. It discards the bytes and checks the attachment length. Results are shared for 45 seconds. Production expects HTTP 200 and `ok 4 games`. An upstream failure returns 503.
+`GET /healthz` checks the process. `GET /readyz` checks every configured title, including the tournament or community list and Wii U highlights. When data exists, it samples a populated public ranking (falling back to the game's own rankings endpoint when public rankings return an empty list) and a ghost download per game. It discards the bytes and checks the attachment length. Results are shared for 45 seconds. Production expects HTTP 200 and `ok 4 games`. An upstream failure returns 503.
 
 ## Process termination
 

@@ -1,5 +1,16 @@
 # Changelog — OpenKart (mktv)
 
+## Unreleased
+
+- **Public rankings fallback & readiness**: Fall back to the game's own rankings API when the public rankings API returns an empty HTTP 200 (keeping the empty 200 if the game API fails), log the failing game and step on `/readyz`, and check the game's rankings endpoint before failing `/readyz` on an empty public ranking.
+- **Ghost & media handling**: Return HTTP 200 with the unavailable empty state on `/ghosts` when the upstream reports unsupported; preserve sanitized attachment filenames (such as `.rkg`) from upstream `Content-Disposition` headers and cache ghost downloads for one hour.
+- **Tournaments & Weekend Cups**:
+  - Sort upcoming cups soonest-first on `/cups`, remove MK7 from `/cups` queries and lede, format 12-digit community codes as `XXXX-XXXX-XXXX`, fix `RepeatLabel`/`GamesetLabel` mappings for MK8D, and drop the raw `battle_time` suffix.
+  - Show `Official` badges, status pills and formatted codes on game home tournament rows, and sort official cups (Live, Upcoming soonest-first, Ended newest-first) ahead of community tournaments on game home and tournament lists.
+  - Support optional `owner_name`, `current_season`, and per-score `name` fields (with `next` season navigation when `current_season > season`), optional `owner_name` on highlight objects, and numbered fallback titles for unnamed tournaments (`Tournament N` / `Community N`).
+- **UI, CSP & SEO**: Move the footer blurb inline style into `mktv.css`, use a responsive `auto-fit` grid for `.stats`, rename pager links to `Previous`/`Next`, add canonical/OpenGraph/Twitter card tags and per-page descriptions, preserve query strings in `/auth/login?next=`, show MKW profile IDs on `/me` when present, and update `/about` copy.
+- **CI & docs**: Build and publish `:latest` and `:sha-<short>` on pushes to `main` (with `go test -race`), remove the broken `docs/provenance.md` link, and update `docs/api.md`, `docs/deploy.md`, and course-table comments.
+
 ## v0.7.2 — 2026-12-14
 
 - Handle termination during service restarts. Allow active requests up to six seconds to finish. Long-lived connections can close at the deadline.

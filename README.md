@@ -44,7 +44,6 @@ The stylesheet is openpak.org's own, copied by `scripts/sync-css.sh` so the two 
 - [Deploy](docs/deploy.md)
 - [Gaps](docs/gaps.md)
 - [Clean room](docs/clean-room.md)
-- [Provenance](docs/provenance.md)
 
 ## Licence
 
