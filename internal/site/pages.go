@@ -641,7 +641,7 @@ func (s *Site) cups(w http.ResponseWriter, r *http.Request) {
 // reachable; images are images and everything else is a download.
 func (s *Site) media(g *Game, w http.ResponseWriter, r *http.Request) {
 	id, err := strconv.ParseUint(r.PathValue("id"), 10, 64)
-	if err != nil {
+	if err != nil || id == 0 {
 		s.fail(w, r, g, errNotFound)
 		return
 	}

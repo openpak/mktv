@@ -493,7 +493,7 @@ func (c *apiClient) fetch(ctx context.Context, path string, call *inflightCall) 
 		return
 	}
 	switch {
-	case resp.StatusCode == http.StatusNotFound:
+	case resp.StatusCode == http.StatusBadRequest, resp.StatusCode == http.StatusNotFound:
 		call.err = errNotFound
 	case resp.StatusCode == http.StatusNotImplemented:
 		call.err = errUnsupported
@@ -547,7 +547,7 @@ func (c *apiClient) media(ctx context.Context, id uint64, w http.ResponseWriter)
 	defer resp.Body.Close()
 	switch resp.StatusCode {
 	case http.StatusOK:
-	case http.StatusNotFound, http.StatusNotImplemented:
+	case http.StatusBadRequest, http.StatusNotFound, http.StatusNotImplemented:
 		return errNotFound
 	default:
 		return fmt.Errorf("api media: %s", resp.Status)

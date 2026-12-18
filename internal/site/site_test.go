@@ -4,6 +4,7 @@ import (
 	"context"
 	"crypto/sha256"
 	"encoding/base64"
+	"errors"
 	"fmt"
 	"net/http"
 	"net/http/httptest"
@@ -1245,5 +1246,123 @@ func TestMK8RuleBadgesAndLabels(t *testing.T) {
 	c1 := do(s, "GET", "/courses/16", nil).Body.String()
 	if !strings.Contains(c1, `<span class="name">Toad</span>`) || strings.Contains(c1, "raw-slot") || !strings.Contains(c1, `<span class="name">Player 51</span>`) {
 		t.Errorf("/courses/16 unexpected ghost rendering: %s", c1)
+	}
+}
+
+func TestUpstreamBadRequestAndMediaZero(t *testing.T) {
+	var zeroCalls atomic.Int64
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch r.URL.Path {
+		case "/api/mkw/v1/objects/0/body":
+			zeroCalls.Add(1)
+			w.WriteHeader(http.StatusBadRequest)
+		case "/api/mkw/v1/objects/400/body":
+			w.WriteHeader(http.StatusBadRequest)
+		case "/api/mkw/v1/objects/500/body":
+			w.WriteHeader(http.StatusInternalServerError)
+		case "/api/mkw/v1/tournaments/400":
+			w.WriteHeader(http.StatusBadRequest)
+		case "/api/mkw/v1/tournaments/502":
+			w.WriteHeader(http.StatusBadGateway)
+		case "/api/mkw/v1/courses/40/rankings", "/api/mkw/v1/courses/40/ghosts":
+			w.WriteHeader(http.StatusBadRequest)
+		case "/api/mkw/v1/courses/41/rankings":
+			w.WriteHeader(http.StatusServiceUnavailable)
+		case "/api/mkw/v1/courses/41/ghosts":
+			fmt.Fprint(w, `{"total":0,"offset":0,"limit":10,"items":[]}`)
+		default:
+			http.NotFound(w, r)
+		}
+	}))
+	defer srv.Close()
+
+	s, err := New(Config{MKWURL: srv.URL, OpenPakURL: srv.URL})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	// media id == 0 returns 404 without calling upstream.
+	if c := do(s, "GET", "/mkw/media/0", nil).Code; c != http.StatusNotFound {
+		t.Errorf("/mkw/media/0: got %d, want 404", c)
+	}
+	if n := zeroCalls.Load(); n != 0 {
+		t.Errorf("/mkw/media/0 called upstream %d times, want 0", n)
+	}
+
+	// Upstream 400 maps to 404 (not 503); 5xx stays 503.
+	cases := map[string]int{
+		"/mkw/media/400":       http.StatusNotFound,
+		"/mkw/media/500":       http.StatusServiceUnavailable,
+		"/mkw/tournaments/400": http.StatusNotFound,
+		"/mkw/tournaments/502": http.StatusServiceUnavailable,
+		"/mkw/courses/40":      http.StatusOK, // getList treats errNotFound as unsupported, not 503
+		"/mkw/courses/41":      http.StatusServiceUnavailable,
+	}
+	for path, want := range cases {
+		if got := do(s, "GET", path, nil).Code; got != want {
+			t.Errorf("GET %s: got %d, want %d", path, got, want)
+		}
+	}
+
+	// Direct apiClient.raw check: 400 -> errNotFound, 502 -> generic error.
+	api := s.games[0].api
+	if _, err := api.raw(context.Background(), "/tournaments/400"); !errors.Is(err, errNotFound) {
+		t.Errorf("raw 400 err = %v, want errNotFound", err)
+	}
+	if _, err := api.raw(context.Background(), "/tournaments/502"); err == nil || errors.Is(err, errNotFound) {
+		t.Errorf("raw 502 err = %v, want non-errNotFound error", err)
+	}
+}
+
+func TestMeMKWPlayerZeroOmitted(t *testing.T) {
+	for _, tc := range []struct {
+		name       string
+		body       string
+		wantHeader bool
+		wantPlayer bool
+	}{
+		{
+			name:       "all unset",
+			body:       `{"players":[],"items":[{"player":"","course":0,"rank":1,"of":5,"time":"1:20.000"},{"player":"0","course":1,"rank":2,"of":5,"time":"1:25.000"}]}`,
+			wantHeader: false,
+			wantPlayer: false,
+		},
+		{
+			name:       "mixed",
+			body:       `{"players":["101"],"items":[{"player":"0","course":0,"rank":1,"of":5,"time":"1:20.000"},{"player":"101","course":1,"rank":2,"of":5,"time":"1:25.000"}]}`,
+			wantHeader: true,
+			wantPlayer: true,
+		},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				if r.URL.Path == "/api/mkw/v1/users/8899001122/rankings" {
+					fmt.Fprint(w, tc.body)
+					return
+				}
+				http.NotFound(w, r)
+			}))
+			defer srv.Close()
+			f := newFakeSSO(t)
+			f.pid = "null"
+			f.extra = `,"wfc_user_id":8899001122`
+			s, err := New(Config{
+				MKWURL: srv.URL, PublicURL: "https://mktv.test", OpenPakURL: srv.URL,
+				CoreURL: f.srv.URL, SSOSecret: "s3cret", SessionKey: strings.Repeat("k", 32),
+			})
+			if err != nil {
+				t.Fatal(err)
+			}
+			b := do(s, "GET", "/me", nil, signIn(t, s, f)).Body.String()
+			if strings.Contains(b, "Player 0") {
+				t.Errorf("/me rendered Player 0 in %s", b)
+			}
+			if got := strings.Contains(b, `<th scope="col">Player</th>`); got != tc.wantHeader {
+				t.Errorf("/me Player column header = %v, want %v", got, tc.wantHeader)
+			}
+			if got := strings.Contains(b, "Player 101"); got != tc.wantPlayer {
+				t.Errorf("/me Player 101 = %v, want %v", got, tc.wantPlayer)
+			}
+		})
 	}
 }
