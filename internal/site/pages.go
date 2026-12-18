@@ -373,7 +373,7 @@ func (s *Site) cups(w http.ResponseWriter, r *http.Request) {
 		data cupsData
 	)
 	for _, g := range s.games {
-		if !g.Tournaments {
+		if !g.Tournaments || g.Slug == "mk7" {
 			continue
 		}
 		wg.Add(1)

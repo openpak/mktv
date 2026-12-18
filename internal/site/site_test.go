@@ -603,3 +603,53 @@ func TestTournamentGamesetLabel(t *testing.T) {
 		}
 	}
 }
+
+func TestTournamentScheduleAndCupsSkipMK7(t *testing.T) {
+	mk7Hit := false
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch r.URL.Path {
+		case "/mk8d/api/v1/tournaments/900001":
+			fmt.Fprint(w, `{"id":900001,"name":"Winter Kickoff Cup","official":true,"repeat_type":3,"gameset_num":5,"battle_time":4,"season":1}`)
+		case "/mk8d/api/v1/tournaments":
+			fmt.Fprint(w, `{"items":[{"id":900001,"name":"Winter Kickoff Cup","official":true,"repeat_type":3,"gameset_num":5,"battle_time":4,"season":1}]}`)
+		case "/mk7/api/v1/tournaments":
+			mk7Hit = true
+			http.Error(w, "down", http.StatusBadGateway)
+		default:
+			http.NotFound(w, r)
+		}
+	}))
+	defer server.Close()
+
+	s, err := New(Config{
+		MK8DURL:    server.URL + "/mk8d",
+		MK7URL:     server.URL + "/mk7",
+		OpenPakURL: server.URL,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	w := do(s, "GET", "/mk8d/tournaments/900001", nil)
+	if w.Code != http.StatusOK {
+		t.Fatalf("tournament status = %d", w.Code)
+	}
+	body := w.Body.String()
+	if strings.Contains(body, "4s") {
+		t.Errorf("unexpected raw battle_time suffix in %s", body)
+	}
+	if !strings.Contains(body, "One-off · 12 races") {
+		t.Errorf("expected schedule label in %s", body)
+	}
+
+	w = do(s, "GET", "/cups", nil)
+	if w.Code != http.StatusOK {
+		t.Fatalf("cups status = %d", w.Code)
+	}
+	if mk7Hit {
+		t.Errorf("/cups unexpectedly queried MK7")
+	}
+	if strings.Contains(w.Body.String(), "Currently unreachable") {
+		t.Errorf("/cups unexpectedly flagged unreachable game")
+	}
+}
