@@ -9,6 +9,7 @@ import (
 	"net/url"
 	"strings"
 	"testing"
+	"time"
 )
 
 const (
@@ -478,6 +479,10 @@ func TestWeekendCupsHubAndTournamentDetails(t *testing.T) {
 			]}`))
 		case "/api/v1/tournaments/20001":
 			_, _ = w.Write([]byte(`{"id":20001,"owner":"1","name":"Weekend Cup Live","description":"All items weekend race.","community_code":"123456789012","official":true,"repeat_type":1,"gameset_num":12,"battle_time":180,"red_team":"Fire","blue_team":"Ice","team_scores":[420,380,0,0],"start":"2020-01-01T00:00:00Z","end":"2099-01-01T00:00:00Z","participants":14,"season":3,"created":"2026-12-01T00:00:00Z","scores":[{"rank":1,"player":"1800000006","score":55,"team":0,"updated":"2026-12-14T12:00:00Z"},{"rank":2,"player":"1800000007","score":45,"team":1,"updated":"2026-12-14T12:00:00Z"}]}`))
+		case "/api/v1/tournaments/20007":
+			_, _ = w.Write([]byte(`{"id":20007,"owner":"1","name":"Fixed Period Cup","official":true,"repeat_type":3,"gameset_num":5,"participants":8,"season":1,"created":"2026-12-01T00:00:00Z"}`))
+		case "/api/v1/tournaments/20008":
+			_, _ = w.Write([]byte(`{"id":20008,"owner":"1","name":"Daily Cup","official":true,"repeat_type":2,"gameset_num":3,"participants":4,"season":1,"created":"2026-12-01T00:00:00Z"}`))
 		default:
 			w.WriteHeader(http.StatusNotFound)
 		}
@@ -528,6 +533,18 @@ func TestWeekendCupsHubAndTournamentDetails(t *testing.T) {
 		strings.Contains(tb, "<form") {
 		t.Fatalf("/tournaments/20001 body mismatch (%d): %s", tw.Code, tb)
 	}
+
+	fw := do(s, "GET", "/tournaments/20007", nil)
+	if fb := fw.Body.String(); fw.Code != 200 || !strings.Contains(fb, "One-off · 12 races") ||
+		strings.Contains(fb, "Daily") || strings.Contains(fb, "5 races") {
+		t.Fatalf("/tournaments/20007 body mismatch (%d): %s", fw.Code, fb)
+	}
+
+	dw := do(s, "GET", "/tournaments/20008", nil)
+	if db := dw.Body.String(); dw.Code != 200 || !strings.Contains(db, "<dd>Daily</dd>") ||
+		strings.Contains(db, "races") {
+		t.Fatalf("/tournaments/20008 body mismatch (%d): %s", dw.Code, db)
+	}
 }
 
 func TestTournamentFormattedCode(t *testing.T) {
@@ -543,6 +560,46 @@ func TestTournamentFormattedCode(t *testing.T) {
 	} {
 		if got := (Tournament{Code: in}).FormattedCode(); got != want {
 			t.Errorf("FormattedCode(%q) = %q, want %q", in, got, want)
+		}
+	}
+}
+
+func TestTournamentRepeatLabel(t *testing.T) {
+	ts := time.Date(2026, 12, 18, 0, 0, 0, 0, time.UTC)
+	cases := []struct {
+		name string
+		in   Tournament
+		want string
+	}{
+		{"zero plain", Tournament{RepeatType: 0}, ""},
+		{"zero official", Tournament{RepeatType: 0, Official: true}, "One-off"},
+		{"zero start", Tournament{RepeatType: 0, Start: &ts}, "One-off"},
+		{"zero end", Tournament{RepeatType: 0, End: &ts}, "One-off"},
+		{"weekly", Tournament{RepeatType: 1}, "Weekly"},
+		{"daily", Tournament{RepeatType: 2}, "Daily"},
+		{"fixed period", Tournament{RepeatType: 3}, "One-off"},
+		{"unknown", Tournament{RepeatType: 4}, "Recurring (4)"},
+	}
+	for _, tc := range cases {
+		if got := tc.in.RepeatLabel(); got != tc.want {
+			t.Errorf("%s: RepeatLabel() = %q, want %q", tc.name, got, tc.want)
+		}
+	}
+}
+
+func TestTournamentGamesetLabel(t *testing.T) {
+	for in, want := range map[int]string{
+		-1: "",
+		0:  "",
+		1:  "",
+		3:  "",
+		4:  "",
+		5:  "12 races",
+		6:  "",
+		12: "12 races",
+	} {
+		if got := (Tournament{GamesetNum: in}).GamesetLabel(); got != want {
+			t.Errorf("GamesetLabel(%d) = %q, want %q", in, got, want)
 		}
 	}
 }

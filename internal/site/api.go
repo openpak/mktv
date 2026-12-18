@@ -146,11 +146,23 @@ func (t Tournament) RepeatLabel() string {
 	case 1:
 		return "Weekly"
 	case 2:
-		return "Monthly"
-	case 3:
 		return "Daily"
+	case 3:
+		return "One-off"
 	default:
 		return fmt.Sprintf("Recurring (%d)", t.RepeatType)
+	}
+}
+
+// GamesetLabel returns a human-readable race-count label for verified gameset_num
+// values. MK8D stores an enum index (5 = 12 races) rather than a literal count;
+// 12 is kept for legacy cups that store the literal race count.
+func (t Tournament) GamesetLabel() string {
+	switch t.GamesetNum {
+	case 5, 12:
+		return "12 races"
+	default:
+		return ""
 	}
 }
 
