@@ -49,7 +49,7 @@ type Object struct {
 	LapsMs         []int  `json:"laps_ms,omitempty"`
 }
 
-// Combo returns a compact driver/vehicle/drift summary when present (Mario Kart Wii).
+// Combo returns a compact driver/vehicle/drift/controller summary when present (Mario Kart Wii).
 func (o Object) Combo() string {
 	var parts []string
 	if o.CharacterName != "" {
@@ -67,7 +67,26 @@ func (o Object) Combo() string {
 	default:
 		parts = append(parts, o.DriftType)
 	}
+	if o.ControllerName != "" {
+		parts = append(parts, o.ControllerName)
+	}
 	return strings.Join(parts, " · ")
+}
+
+// LapsLabel formats per-lap millisecond splits (for example "0:40.123 / 0:39.456 / 0:39.789"),
+// returning "" when no lap times are present.
+func (o Object) LapsLabel() string {
+	if len(o.LapsMs) == 0 {
+		return ""
+	}
+	parts := make([]string, len(o.LapsMs))
+	for i, ms := range o.LapsMs {
+		if ms < 0 {
+			ms = 0
+		}
+		parts[i] = fmt.Sprintf("%d:%02d.%03d", ms/60000, (ms/1000)%60, ms%1000)
+	}
+	return strings.Join(parts, " / ")
 }
 
 type Rank struct {
@@ -131,6 +150,29 @@ type Tournament struct {
 	TotalScores   int        `json:"total_scores,omitempty"`
 	Created       time.Time  `json:"created"`
 	Scores        []Score    `json:"scores"`
+	MyScore       *Score     `json:"my_score,omitempty"`
+}
+
+// PlayerTournament is one tournament standing returned by GET /players/{pid}/tournaments.
+type PlayerTournament struct {
+	ID       uint32    `json:"id"`
+	Name     string    `json:"name"`
+	Official bool      `json:"official,omitempty"`
+	Season   int64     `json:"season"`
+	Rank     int       `json:"rank"`
+	Score    int64     `json:"score"`
+	Team     int       `json:"team,omitempty"`
+	Updated  time.Time `json:"updated"`
+}
+
+// Contest mirrors wfc-race's Mario Kart Wii competition payload (GET /api/mkw/v1/tournaments).
+type Contest struct {
+	ID       int       `json:"id"`
+	Ranked   int       `json:"ranked"`
+	BestMS   int       `json:"best_ms"`
+	Best     string    `json:"best"`
+	Updated  time.Time `json:"updated"`
+	Rankings []Rank    `json:"rankings,omitempty"`
 }
 
 // FormattedCode returns a 12-digit ASCII community code grouped as XXXX-XXXX-XXXX,

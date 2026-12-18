@@ -1,0 +1,17 @@
+{{define "page"}}{{template "head" .}}
+<p><a class="link-arrow" href="{{.Game.Base}}/tournaments">All competitions</a></p>
+<div class="page-head"><h1>{{.Title}}</h1></div>
+<dl class="card facts">
+  <dt>Ranked</dt><dd>{{.Data.Ranked}}</dd>
+  {{if .Data.Best}}<dt>Best time</dt><dd>{{.Data.Best}}</dd>{{end}}
+  {{if not .Data.Updated.IsZero}}<dt>Updated</dt><dd>{{timeHTML .Data.Updated}}</dd>{{end}}
+</dl>
+<h2>Leaderboard</h2>
+{{if .Data.Rankings}}
+{{$hasGhost := false}}{{range .Data.Rankings}}{{if gt .Ghost 0}}{{$hasGhost = true}}{{end}}{{end}}
+<div class="table-wrap card"><table>
+<thead><tr><th scope="col">#</th><th scope="col">Player</th><th scope="col" class="num">Time</th>{{if $hasGhost}}<th scope="col">Ghost</th>{{end}}<th scope="col">Updated</th></tr></thead>
+<tbody>{{range .Data.Rankings}}<tr{{if mine $.Player $.Game .Player}} class="me"{{end}}><td>{{.Rank}}</td><td>{{who $.Player $.Game .Player .Name}}</td><td class="num"><b>{{.Time}}</b></td>{{if $hasGhost}}<td>{{if gt .Ghost 0}}<a href="{{$.Game.Base}}/media/{{.Ghost}}">Ghost</a>{{end}}</td>{{end}}<td class="muted">{{agoHTML .Updated}}</td></tr>{{end}}</tbody>
+</table></div>
+{{else}}{{template "empty" "No scores in this competition yet."}}{{end}}
+{{template "foot" .}}{{end}}

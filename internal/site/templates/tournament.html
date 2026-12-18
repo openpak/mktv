@@ -21,6 +21,7 @@
 {{end}}</dl>
 {{if ne .Game.Slug "mk7"}}
 <h2>Leaderboard</h2>
+{{if .Data.ShowMyScore}}{{with .Data.MyScore}}<p class="notice ok">Your standing: <b>#{{.Rank}}</b>{{if $.Data.HasTeams}} · {{$.Data.TeamLabel .Team}}{{end}} · score <b>{{.Score}}</b>{{if not .Updated.IsZero}} · {{agoHTML .Updated}}{{end}}</p>{{end}}{{end}}
 {{if .Data.Scores}}
 <div class="table-wrap card"><table>
 <thead><tr><th scope="col">#</th><th scope="col">Player</th>{{if .Data.HasTeams}}<th scope="col">Team</th>{{end}}<th scope="col" class="num">Score</th><th scope="col">Updated</th></tr></thead>

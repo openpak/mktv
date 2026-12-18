@@ -2,6 +2,7 @@ package site
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
 	"log"
 	"net/http"
@@ -47,7 +48,7 @@ func (s *Site) readyGame(ctx context.Context, g *Game) bool {
 		return false
 	}
 	if g.Tournaments {
-		if _, err := get[Page[Tournament]](ctx, g.api, "/tournaments?limit=1"); err != nil {
+		if _, err := get[Page[json.RawMessage]](ctx, g.api, "/tournaments?limit=1"); err != nil {
 			log.Printf("mktv: ready %s tournaments: %v", g.Slug, err)
 			return false
 		}

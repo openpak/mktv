@@ -16,7 +16,7 @@ type Game struct {
 	Base                            string // "" for Mario Kart 8 (its pages keep the original URLs), /mk8d for the others
 	Intro                           string // one sentence for the home card
 	Highlights, Ghosts, Tournaments bool
-	TournamentsLabel                string // Tournaments, or Communities
+	TournamentsLabel                string // Tournaments, Communities, or Competitions
 	Count                           int    // courses in the game
 	Names                           []string
 
@@ -83,8 +83,8 @@ func gameDefs() []gameDef {
 			Ghosts: true, Tournaments: true, TournamentsLabel: "Communities", Count: 32, Names: mk7Tracks,
 			ident: func(p Player) string { return p.N3DSPID() }}, prefix: "/api/v1"},
 		{Game: Game{Slug: "mkw", RankingsSlug: "mario-kart-wii", Name: "Mario Kart Wii", Console: "Wii", Home: "/mkw", Base: "/mkw",
-			Intro:  "Worldwide time-trial rankings and ghosts for all 32 courses.",
-			Ghosts: true, Count: 32, Names: mkwCourses,
+			Intro:  "Worldwide time-trial rankings and ghosts for all 32 courses, plus competitions.",
+			Ghosts: true, Tournaments: true, TournamentsLabel: "Competitions", Count: 32, Names: mkwCourses,
 			ident: func(p Player) string { return p.WFCUserID }}, prefix: "/api/mkw/v1"},
 	}
 }

@@ -63,6 +63,7 @@ type gameHomeData struct {
 	Highlights                  []Object
 	Courses                     []Course
 	Tournaments                 []Tournament
+	Contests                    []Contest
 	CC                          string
 	Stats                       struct{ Highlights, Ranked, Ghosts, Tournaments int }
 }
@@ -138,14 +139,24 @@ func (s *Site) gameHome(g *Game, w http.ResponseWriter, r *http.Request) {
 		d.Highlights, d.Stats.Highlights = hl.Items, hl.Total
 	}
 	if g.Tournaments {
-		ts, err := getList[Tournament](ctx, g.api, "/tournaments?"+q(5, 0, ""))
-		if err != nil {
-			s.fail(w, r, g, err)
-			return
+		if g.Slug == "mkw" {
+			cs, err := getList[Contest](ctx, g.api, "/tournaments?"+q(5, 0, ""))
+			if err != nil {
+				s.fail(w, r, g, err)
+				return
+			}
+			d.NoTournaments = cs.Unsupported
+			d.Contests, d.Stats.Tournaments = cs.Items, cs.Total
+		} else {
+			ts, err := getList[Tournament](ctx, g.api, "/tournaments?"+q(5, 0, ""))
+			if err != nil {
+				s.fail(w, r, g, err)
+				return
+			}
+			d.NoTournaments = ts.Unsupported
+			sortTournaments(ts.Items, time.Now().UTC())
+			d.Tournaments, d.Stats.Tournaments = ts.Items, ts.Total
 		}
-		d.NoTournaments = ts.Unsupported
-		sortTournaments(ts.Items, time.Now().UTC())
-		d.Tournaments, d.Stats.Tournaments = ts.Items, ts.Total
 	}
 	s.render(w, r, g, 200, "gamehome", g.Name, d)
 }
@@ -375,9 +386,23 @@ func (s *Site) ghosts(g *Game, w http.ResponseWriter, r *http.Request) {
 
 func (s *Site) tournaments(g *Game, w http.ResponseWriter, r *http.Request) {
 	pg := pageParam(r)
+	base := g.Base + "/tournaments"
+	if g.Slug == "mkw" {
+		p, err := getList[Contest](r.Context(), g.api, "/tournaments?"+q(pageSize, (pg-1)*pageSize, ""))
+		if err != nil {
+			s.fail(w, r, g, err)
+			return
+		}
+		s.render(w, r, g, 200, "contests", g.Name+" "+lower(g.TournamentsLabel), struct {
+			Unsupported bool
+			Items       []Contest
+			Total       int
+			Pager       Pager
+		}{p.Unsupported, p.Items, p.Total, pager(pg, p.Total, base)})
+		return
+	}
 	official := (g.Slug == "mk8" || g.Slug == "mk8d") && r.URL.Query().Get("official") == "true"
 	query := q(pageSize, (pg-1)*pageSize, "")
-	base := g.Base + "/tournaments"
 	if official {
 		query += "&official=true"
 		base += "?official=true"
@@ -398,24 +423,49 @@ func (s *Site) tournaments(g *Game, w http.ResponseWriter, r *http.Request) {
 }
 
 func lower(s string) string {
-	if s == "Communities" {
+	switch s {
+	case "Communities":
 		return "communities"
+	case "Competitions":
+		return "competitions"
+	default:
+		return "tournaments"
 	}
-	return "tournaments"
 }
 
-const tournamentPageSize = 100
+const (
+	tournamentPageSize = 100
+	cupsPageSize       = 100
+	cupsMaxPages       = 5
+)
 
 type tournamentData struct {
 	Tournament
 	RequestedSeason int
 	Pager           Pager
+	ShowMyScore     bool
 }
 
 func (s *Site) tournament(g *Game, w http.ResponseWriter, r *http.Request) {
 	id, err := strconv.ParseUint(r.PathValue("id"), 10, 32)
 	if err != nil {
 		s.fail(w, r, g, errNotFound)
+		return
+	}
+	if g.Slug == "mkw" {
+		if id < 32 || id > 32767 {
+			s.fail(w, r, g, errNotFound)
+			return
+		}
+		c, err := get[Contest](r.Context(), g.api, fmt.Sprintf("/tournaments/%d", id))
+		if errors.Is(err, errUnsupported) {
+			err = errNotFound
+		}
+		if err != nil {
+			s.fail(w, r, g, err)
+			return
+		}
+		s.render(w, r, g, 200, "contest", fmt.Sprintf("Competition #%d", c.ID), c)
 		return
 	}
 	pg := pageParam(r)
@@ -435,6 +485,15 @@ func (s *Site) tournament(g *Game, w http.ResponseWriter, r *http.Request) {
 		vals.Set("season", strconv.Itoa(n))
 		base += "?season=" + strconv.Itoa(n)
 	}
+	var viewer *Player
+	if g.Slug == "mk8" || g.Slug == "mk8d" {
+		if p, ok := s.player(r); ok {
+			viewer = &p
+			if pid := g.Identity(&p); pid != "" {
+				vals.Set("player", pid)
+			}
+		}
+	}
 	path := fmt.Sprintf("/tournaments/%d?%s", id, vals.Encode())
 	t, err := get[Tournament](r.Context(), g.api, path)
 	if errors.Is(err, errUnsupported) {
@@ -444,8 +503,17 @@ func (s *Site) tournament(g *Game, w http.ResponseWriter, r *http.Request) {
 		s.fail(w, r, g, err)
 		return
 	}
+	showMyScore := t.MyScore != nil
+	if showMyScore {
+		for _, sc := range t.Scores {
+			if sc.Player == t.MyScore.Player || (viewer != nil && mine(viewer, g, sc.Player)) {
+				showMyScore = false
+				break
+			}
+		}
+	}
 	p := listPager(pg, t.TotalScores, tournamentPageSize, base, "page", "")
-	s.render(w, r, g, 200, "tournament", g.TournamentTitle(t), tournamentData{Tournament: t, RequestedSeason: reqSeason, Pager: p})
+	s.render(w, r, g, 200, "tournament", g.TournamentTitle(t), tournamentData{Tournament: t, RequestedSeason: reqSeason, Pager: p, ShowMyScore: showMyScore})
 }
 
 type cupEntry struct {
@@ -511,21 +579,31 @@ func (s *Site) cups(w http.ResponseWriter, r *http.Request) {
 		data cupsData
 	)
 	for _, g := range s.games {
-		if !g.Tournaments || g.Slug == "mk7" {
+		if !g.Tournaments || g.Slug == "mk7" || g.Slug == "mkw" {
 			continue
 		}
 		wg.Add(1)
 		go func(g *Game) {
 			defer wg.Done()
-			p, err := getList[Tournament](r.Context(), g.api, "/tournaments?official=true&limit=50")
+			var items []Tournament
+			for page := 0; page < cupsMaxPages; page++ {
+				offset := page * cupsPageSize
+				p, err := getList[Tournament](r.Context(), g.api, fmt.Sprintf("/tournaments?official=true&limit=%d&offset=%d", cupsPageSize, offset))
+				if err != nil {
+					log.Printf("mktv: cups %s: %v", g.Slug, err)
+					mu.Lock()
+					data.Down = append(data.Down, g.Name)
+					mu.Unlock()
+					return
+				}
+				items = append(items, p.Items...)
+				if p.Unsupported || len(p.Items) == 0 || (p.Total > 0 && offset+len(p.Items) >= p.Total) || len(p.Items) < cupsPageSize {
+					break
+				}
+			}
 			mu.Lock()
 			defer mu.Unlock()
-			if err != nil {
-				log.Printf("mktv: cups %s: %v", g.Slug, err)
-				data.Down = append(data.Down, g.Name)
-				return
-			}
-			for _, t := range p.Items {
+			for _, t := range items {
 				if !t.Official {
 					continue
 				}
@@ -596,6 +674,7 @@ type meSection struct {
 	Game         *Game
 	ID           string // the visitor's player id for the game; "" = no console linked
 	Ranks        []PlayerRank
+	Tournaments  []PlayerTournament
 	Highlights   []Object
 	Down         bool // the game's server did not answer
 }
@@ -632,6 +711,13 @@ func (s *Site) me(w http.ResponseWriter, r *http.Request) {
 				return
 			}
 			sec.Ranks = rk.Items
+			if g.Slug == "mk8" || g.Slug == "mk8d" {
+				if ts, err := getList[PlayerTournament](r.Context(), g.api, "/players/"+sec.ID+"/tournaments?limit=50"); err != nil {
+					log.Printf("mktv: me %s tournaments: %v", g.Slug, err)
+				} else if !ts.Unsupported {
+					sec.Tournaments = ts.Items
+				}
+			}
 			if g.Highlights {
 				hl, err := getList[Object](r.Context(), g.api, "/mktv?"+q(20, 0, sec.ID))
 				if err != nil {

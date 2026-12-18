@@ -9,7 +9,7 @@
   {{if and .Game.Highlights (not .Data.NoHighlights)}}<li><b>{{.Data.Stats.Highlights}}</b><span>{{plural .Data.Stats.Highlights "highlight" "highlights"}}</span></li>{{end}}
   <li><b>{{.Data.Stats.Ranked}}</b><span>of {{.Game.Count}} courses with times</span></li>
   <li><b>{{.Data.Stats.Ghosts}}</b><span>{{plural .Data.Stats.Ghosts "ghost" "ghosts"}}</span></li>
-  {{if and .Game.Tournaments (not .Data.NoTournaments)}}<li><b>{{.Data.Stats.Tournaments}}</b><span>{{if eq .Game.TournamentsLabel "Communities"}}{{plural .Data.Stats.Tournaments "community" "communities"}}{{else}}{{plural .Data.Stats.Tournaments "tournament" "tournaments"}}{{end}}</span></li>{{end}}
+  {{if and .Game.Tournaments (not .Data.NoTournaments)}}<li><b>{{.Data.Stats.Tournaments}}</b><span>{{if eq .Game.TournamentsLabel "Communities"}}{{plural .Data.Stats.Tournaments "community" "communities"}}{{else if eq .Game.TournamentsLabel "Competitions"}}{{plural .Data.Stats.Tournaments "competition" "competitions"}}{{else}}{{plural .Data.Stats.Tournaments "tournament" "tournaments"}}{{end}}</span></li>{{end}}
 </ul>
 
 {{if .Game.Highlights}}
@@ -32,7 +32,13 @@
 
 {{if .Game.Tournaments}}
 <h2>{{.Game.TournamentsLabel}}</h2>
-{{if .Data.NoTournaments}}{{template "empty" "This feature is unavailable on this server."}}{{else if .Data.Tournaments}}
+{{if .Data.NoTournaments}}{{template "empty" "This feature is unavailable on this server."}}{{else if .Data.Contests}}
+<ul class="card rows">{{range .Data.Contests}}<li>
+  <a class="name" href="{{$.Game.Base}}/tournaments/{{.ID}}">Competition #{{.ID}}</a>
+  <span class="sub">{{if .Best}}best <b>{{.Best}}</b> · {{end}}{{.Ranked}} {{plural .Ranked "player" "players"}}{{if not .Updated.IsZero}} · {{agoHTML .Updated}}{{end}}</span>
+</li>{{end}}</ul>
+<p><a class="link-arrow" href="{{.Game.Base}}/tournaments">All competitions</a></p>
+{{else if .Data.Tournaments}}
 <ul class="card rows">{{range .Data.Tournaments}}<li>
   <a class="name" href="{{$.Game.Base}}/tournaments/{{.ID}}">{{$.Game.TournamentTitle .}}</a>
   {{if or .Official .Status}}<span class="badges">

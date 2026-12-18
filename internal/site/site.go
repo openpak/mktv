@@ -145,6 +145,7 @@ type view struct {
 	Title     string
 	Path      string
 	Next      string
+	PublicURL string
 	Canonical string
 	Asset     string
 	OpenPak   string
@@ -164,11 +165,13 @@ func (s *Site) render(w http.ResponseWriter, r *http.Request, g *Game, status in
 	v := view{Game: g, Games: s.games, Title: title, Path: r.URL.Path, Next: r.URL.RequestURI(), Asset: s.asset, OpenPak: s.cfg.OpenPakURL, Contact: s.cfg.ContactEmail,
 		SignIn: s.signInOn(), Data: data}
 	if s.cfg.PublicURL != "" {
-		v.Canonical = strings.TrimRight(s.cfg.PublicURL, "/") + r.URL.Path
+		pub := strings.TrimRight(s.cfg.PublicURL, "/")
+		v.PublicURL = pub
+		v.Canonical = pub + r.URL.Path
 	}
 	v.Desc = s.describe(g, name, title, data)
 	if p, ok := s.player(r); ok {
-		if g != nil && g.Slug == "mkw" && p.WFCUserID != "" && (name == "course" || name == "ghosts") {
+		if g != nil && g.Slug == "mkw" && p.WFCUserID != "" && (name == "course" || name == "ghosts" || name == "contest") {
 			if result, err := g.results(r.Context(), p.WFCUserID); err == nil {
 				p.Profiles = result.Players
 			}
@@ -217,8 +220,10 @@ func (s *Site) describe(g *Game, name, title string, data any) string {
 			return g.Name + " highlight reels on OpenKart."
 		case "ghosts":
 			return g.Name + " downloadable time-trial ghosts on OpenKart."
-		case "tournaments":
+		case "tournaments", "contests":
 			return g.Name + " " + lower(g.TournamentsLabel) + " on OpenKart."
+		case "contest":
+			return title + " in " + g.Name + " on OpenKart."
 		}
 		return "OpenKart shows " + g.Name + " time-trial rankings and ghosts from OpenPak."
 	}
@@ -349,7 +354,7 @@ func ago(t time.Time) string {
 
 func timeHTML(t time.Time) template.HTML {
 	u := t.UTC()
-	return template.HTML(fmt.Sprintf(`<time datetime="%s">%s</time>`, u.Format(time.RFC3339), u.Format("2006-01-02 15:04 UTC")))
+	return template.HTML(fmt.Sprintf(`<time datetime="%s" data-abs>%s</time>`, u.Format(time.RFC3339), u.Format("2006-01-02 15:04 UTC")))
 }
 
 func agoHTML(t time.Time) template.HTML {

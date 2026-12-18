@@ -64,8 +64,13 @@ func fakeGameAPI(t *testing.T, prefix, key string) *httptest.Server {
 		w.Header().Set("Content-Type", "text/html")
 		w.Write([]byte("<script>GHOST"))
 	})
-	inner.HandleFunc(prefix+"/tournaments", j(`{"total":1,"offset":0,"limit":5,"items":[{"id":20000,"owner":"1800000005","name":"Cup <b>","community_code":"111122223333","participants":2,"season":1,"created":"2026-10-30T12:00:00Z"}]}`))
-	inner.HandleFunc(prefix+"/tournaments/20000", j(`{"id":20000,"owner":"1800000005","name":"Cup","community_code":"111122223333","participants":2,"season":2,"created":"2026-10-30T12:00:00Z","scores":[{"rank":1,"player":"1800000006","score":30,"updated":"2026-10-30T12:00:00Z"}]}`))
+	if prefix == "/api/mkw/v1" {
+		inner.HandleFunc(prefix+"/tournaments", j(`{"total":1,"offset":0,"limit":5,"items":[{"id":20000,"ranked":2,"best_ms":80000,"best":"1:20.000","updated":"2026-10-30T12:00:00Z"}]}`))
+		inner.HandleFunc(prefix+"/tournaments/20000", j(`{"id":20000,"ranked":2,"best_ms":80000,"best":"1:20.000","updated":"2026-10-30T12:00:00Z","rankings":[{"rank":1,"player":"1800000005","name":"Mario","time_ms":80000,"time":"1:20.000","updated":"2026-10-30T12:00:00Z"}]}`))
+	} else {
+		inner.HandleFunc(prefix+"/tournaments", j(`{"total":1,"offset":0,"limit":5,"items":[{"id":20000,"owner":"1800000005","name":"Cup <b>","community_code":"111122223333","participants":2,"season":1,"created":"2026-10-30T12:00:00Z"}]}`))
+		inner.HandleFunc(prefix+"/tournaments/20000", j(`{"id":20000,"owner":"1800000005","name":"Cup","community_code":"111122223333","participants":2,"season":2,"created":"2026-10-30T12:00:00Z","scores":[{"rank":1,"player":"1800000006","score":30,"updated":"2026-10-30T12:00:00Z"}]}`))
+	}
 	srv := httptest.NewServer(mux)
 	t.Cleanup(srv.Close)
 	return srv
@@ -164,7 +169,7 @@ func TestMediaAndNotFound(t *testing.T) {
 	if w.Code != 200 || w.Header().Get("Content-Type") != "image/png" {
 		t.Errorf("media: %d %q", w.Code, w.Header().Get("Content-Type"))
 	}
-	for _, p := range []string{"/media/99", "/media/x", "/highlights/x", "/courses/abc", "/mk8d/highlights", "/mkw/tournaments", "/mkw/media/99", "/tournaments/1?season=0", "/nope"} {
+	for _, p := range []string{"/media/99", "/media/x", "/highlights/x", "/courses/abc", "/mk8d/highlights", "/mkw/tournaments/1", "/mkw/tournaments/32768", "/mkw/media/99", "/tournaments/1?season=0", "/nope"} {
 		if c := do(s, "GET", p, nil).Code; c != 404 {
 			t.Errorf("%s: %d", p, c)
 		}
@@ -884,7 +889,7 @@ func TestTournamentLeaderboardPaginationAndRuleBadges(t *testing.T) {
 		`href="/mk8d/tournaments/1?season=3&amp;page=1"`,
 		`href="/mk8d/tournaments/1?season=3&amp;page=3"`,
 		"Page 2 of 3",
-		`<time datetime="2026-12-01T10:30:00Z">2026-12-01 10:30 UTC</time>`,
+		`<time datetime="2026-12-01T10:30:00Z" data-abs>2026-12-01 10:30 UTC</time>`,
 		`<time datetime="2026-12-02T11:00:00Z"`,
 	} {
 		if !strings.Contains(b, want) {
@@ -974,7 +979,8 @@ func TestMKWComboAndRegionFilter(t *testing.T) {
 		`href="/mkw/courses/8?region=1" aria-current="page">Japan</a>`,
 		"Kenta",
 		`<a href="/mkw/media/99">Ghost</a>`,
-		"Funky Kong · Flame Runner · Automatic",
+		"Funky Kong · Flame Runner · Automatic · Wii Wheel",
+		"0:24.000 / 0:24.100 / 0:24.245",
 		`href="/mkw/courses/8?region=1&amp;page=2"`,
 		`href="/mkw/courses/8?page=1&amp;region=1&amp;ghost_page=2#ghosts"`,
 	} {
@@ -985,8 +991,8 @@ func TestMKWComboAndRegionFilter(t *testing.T) {
 
 	// MKW ghosts page also displays the combo summary.
 	gb := do(s, "GET", "/mkw/ghosts", nil).Body.String()
-	if !strings.Contains(gb, "Funky Kong · Flame Runner · Automatic") {
-		t.Errorf("ghosts page missing combo: %s", gb)
+	if !strings.Contains(gb, "Funky Kong · Flame Runner · Automatic · Wii Wheel") || !strings.Contains(gb, "0:24.000 / 0:24.100 / 0:24.245") {
+		t.Errorf("ghosts page missing combo or laps: %s", gb)
 	}
 
 	// Worldwide query (region=0 or omitted) uses publicRanks.

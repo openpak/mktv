@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+- **Mario Kart Wii competitions**: Enable Competitions (`TournamentsLabel: "Competitions"`) for Mario Kart Wii on `/mkw`, `/mkw/tournaments`, and `/mkw/tournaments/{id}` (excluding `mkw` from `/cups` and validating competition IDs `32`–`32767`), with `/readyz` decoding `/tournaments?limit=1` as `Page[json.RawMessage]`.
+- **Player tournament standings**: Pass `?player=<pid>` to `/tournaments/{id}` when signed in on MK8/MK8D and show a highlighted `Your standing` banner when `my_score` is returned for a player not on the current leaderboard page; query optional `GET /players/{pid}/tournaments?limit=50` on `/me` to render a `Tournament standings` table (ignoring unavailable/non-fatal errors).
+- **Local time, `og:image`, MKW ghost details & `/cups` pagination**:
+  - Mark absolute `timeHTML` elements with `data-abs` and add deferred `static/localtime.js` to format them in the visitor's local timezone via `Intl.DateTimeFormat` (keeping UTC in `title` and as the no-JS fallback, leaving relative `agoHTML` labels untouched).
+  - Emit `<meta property="og:image" content="{{.PublicURL}}/static/apple-touch-icon.png?v={{.Asset}}">` when `PublicURL` is configured.
+  - Append `ControllerName` to `Object.Combo()` and add `Object.LapsLabel()` (`m:ss.mmm / ...`), rendered on MKW ghost rows.
+  - Paginate `/cups` upstream fetches in pages of 100 (up to 5 pages / 500 cups per game).
+
 - **Tournament pagination & rule badges**: Paginate tournament leaderboards in pages of 100 using `limit`/`offset` and `total_scores` (preserving `?season=` in pager links), and render verified MK8D rule badges (`150cc Grand Prix`, `No Teams`/`Team Game`, `All Vehicles`) when present.
 - **Inline ranking ghost links**: Show a `Ghost` download column on course ranking tables whenever at least one row on the page carries a `ghost` object ID.
 - **Mario Kart Wii metadata & regional rankings**: Decode optional MKW ghost fields (`character_name`, `vehicle_name`, `controller_name`, `drift_type`, `laps_ms`), display the compact driver/vehicle/drift combo on MKW ghost rows, and add a region filter bar (`Worldwide` plus regions `1`–`7`) on MKW course pages (querying the game API directly and preserving `region` in pager links).

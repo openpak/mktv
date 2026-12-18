@@ -13,6 +13,13 @@
 <tbody>{{range .Ranks}}<tr><td><a href="{{$g.Base}}/courses/{{.Course}}">{{course $g .Course}}</a></td>{{if $showPlayer}}<td>{{if .Player}}Player {{.Player}}{{end}}</td>{{end}}<td class="num"><b>{{.Time}}</b></td><td class="num">{{.Rank}} of {{.Of}}</td></tr>{{end}}</tbody>
 </table></div>
 {{else}}{{template "empty" "You have no time trial on the server yet."}}{{end}}
+{{if .Tournaments}}
+<h3>Tournament standings</h3>
+<div class="table-wrap card"><table>
+<thead><tr><th scope="col">Tournament</th><th scope="col" class="num">Rank</th><th scope="col" class="num">Season</th><th scope="col" class="num">Score</th><th scope="col">Updated</th></tr></thead>
+<tbody>{{range .Tournaments}}<tr><td><a href="{{$g.Base}}/tournaments/{{.ID}}?season={{.Season}}">{{if .Name}}{{.Name}}{{else}}Tournament {{.ID}}{{end}}</a>{{if .Official}} <span class="badge official">Official</span>{{end}}</td><td class="num">#{{.Rank}}</td><td class="num">{{.Season}}</td><td class="num"><b>{{.Score}}</b></td><td class="muted">{{if not .Updated.IsZero}}{{agoHTML .Updated}}{{end}}</td></tr>{{end}}</tbody>
+</table></div>
+{{end}}
 {{if .Game.Highlights}}
 <h3>Your highlights</h3>
 {{if .NoHighlights}}{{template "empty" "Highlights are unavailable on this server."}}{{else if .Highlights}}<ul class="tiles">{{range .Highlights}}{{template "tile" .}}{{end}}</ul>

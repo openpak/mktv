@@ -1,0 +1,10 @@
+{{define "page"}}{{template "head" .}}
+<div class="page-head"><h1>{{.Game.TournamentsLabel}}</h1><p>Mario Kart Wii competitions recorded on the server.</p></div>
+{{if .Data.Unsupported}}{{template "empty" "This feature is unavailable on this server."}}{{else if .Data.Items}}
+<ul class="card rows">{{range .Data.Items}}<li>
+  <a class="name" href="{{$.Game.Base}}/tournaments/{{.ID}}">Competition #{{.ID}}</a>
+  <span class="sub">{{if .Best}}best <b>{{.Best}}</b> · {{end}}{{.Ranked}} {{plural .Ranked "player" "players"}}{{if not .Updated.IsZero}} · {{agoHTML .Updated}}{{end}}</span>
+</li>{{end}}</ul>
+{{template "pager" .Data.Pager}}
+{{else}}{{template "empty" "No competition has been recorded yet."}}{{end}}
+{{template "foot" .}}{{end}}

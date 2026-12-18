@@ -29,7 +29,7 @@ var allPages = []string{
 	"/", "/about", "/mk8", "/highlights", "/highlights/7", "/courses", "/courses/4", "/ghosts", "/tournaments", "/tournaments/20000",
 	"/mk8d", "/mk8d/courses", "/mk8d/courses/4", "/mk8d/ghosts", "/mk8d/tournaments", "/mk8d/tournaments/20000",
 	"/mk7", "/mk7/courses", "/mk7/courses/4", "/mk7/ghosts", "/mk7/tournaments", "/mk7/tournaments/20000",
-	"/mkw", "/mkw/courses", "/mkw/courses/4", "/mkw/ghosts",
+	"/mkw", "/mkw/courses", "/mkw/courses/4", "/mkw/ghosts", "/mkw/tournaments", "/mkw/tournaments/20000",
 }
 
 func TestEveryGamePage(t *testing.T) {
@@ -47,13 +47,16 @@ func TestEveryGamePage(t *testing.T) {
 	if b := do(s, "GET", "/mk8d/courses/4", nil).Body.String(); !strings.Contains(b, "Twisted Mansion · 150cc") || strings.Contains(b, "Mario Kart Stadium") {
 		t.Error("an undocumented mapping must stay 'Course N'")
 	}
-	for _, p := range []string{"/mkw/highlights", "/mk7/highlights", "/mkw/tournaments"} {
+	for _, p := range []string{"/mkw/highlights", "/mk7/highlights", "/mkw/tournaments/1"} {
 		if c := do(s, "GET", p, nil).Code; c != 404 {
 			t.Errorf("%s: %d, a game offers only what it has", p, c)
 		}
 	}
 	if b := do(s, "GET", "/mk7/tournaments", nil).Body.String(); !strings.Contains(b, "Communities") {
 		t.Error("Mario Kart 7 calls them communities")
+	}
+	if b := do(s, "GET", "/mkw/tournaments", nil).Body.String(); !strings.Contains(b, "Competitions") {
+		t.Error("Mario Kart Wii calls them competitions")
 	}
 }
 
@@ -144,7 +147,7 @@ func TestEmptyStates(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, p := range []string{"/mk8", "/highlights", "/courses", "/courses/4", "/ghosts", "/tournaments", "/mk8d", "/mk8d/courses", "/mk8d/courses/1", "/mk8d/ghosts",
-		"/mk8d/tournaments", "/mk7", "/mk7/ghosts", "/mk7/tournaments", "/mkw", "/mkw/courses", "/mkw/courses/3", "/mkw/ghosts"} {
+		"/mk8d/tournaments", "/mk7", "/mk7/ghosts", "/mk7/tournaments", "/mkw", "/mkw/courses", "/mkw/courses/3", "/mkw/ghosts", "/mkw/tournaments"} {
 		w := do(s, "GET", p, nil)
 		if w.Code != 200 {
 			t.Errorf("%s: %d", p, w.Code)
