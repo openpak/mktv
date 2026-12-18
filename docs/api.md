@@ -16,14 +16,14 @@ Paths below are relative to the game's prefix (`/api/v1` or `/api/mkw/v1`).
 | Endpoint | Used for | Needed by |
 | --- | --- | --- |
 | `GET /courses` | `[{course, ranked, ghosts}]`: course lists, game home counts, the ghost list | all |
-| `GET /courses/{n}/rankings?limit&offset` | `{rank, player, time_ms, time, updated, name?}`, fastest first. `name` is shown instead of "Player <id>" when set (Mario Kart Wii: the Mii name) | all |
+| `GET /courses/{n}/rankings?limit&offset` | `{rank, player, time_ms, time, updated, name?, ghost?}`, fastest first. `name` is shown instead of "Player <id>" when set (Mario Kart Wii: the Mii name); `ghost` is an optional object id linked inline when any row on the page carries one. Mario Kart Wii also accepts `?region=0..7` (0 Worldwide, 1 Japan, 2 United States, 3 Europe, 4 Australia, 5 Taiwan, 6 Korea, 7 China); non-worldwide queries go directly to the game API | all |
 | `GET /courses/{n}/ghosts?owner&limit&offset` | ghost objects for a course (list and course page) | all |
 | `GET /objects/{id}/body` | the ghost's bytes (thumbnails for highlights); the site always serves non-images as an attachment | all |
 | `GET /players/{pid}/rankings` | `{course, rank, of, time}` per course, for "Your results" and the standing on a course page. `pid` is the Wii U PID (Mario Kart 8), the 3DS PID (7; the Wii U PID unless the account has its own), the decimal Switch id (8 Deluxe) or the Wii console user id (Wii) | all |
-| `GET /tournaments?limit&offset`, `GET /tournaments/{id}?season=` | tournaments (Mario Kart 7: communities; optional `?official=true` for Weekend Cups on Mario Kart 8 and 8 Deluxe) and one season's top 100. Extended fields: `official`, `owner_name`, `current_season`, `repeat_type`, `gameset_num`, `icon_type`, `battle_time`, `red_team`, `blue_team`, `start_daytime`, `start_time`, `end_daytime`, `end_time`, `team_scores` (and optional `name` on each score row) | Mario Kart 8, 8 Deluxe, 7 |
+| `GET /tournaments?limit&offset`, `GET /tournaments/{id}?season=&limit&offset` | tournaments (Mario Kart 7: communities; optional `?official=true` for Weekend Cups and tournament list filtering on Mario Kart 8 and 8 Deluxe) and one season's leaderboard (default `limit=100`, with optional `total_scores` for pagination). Extended fields: `official`, `owner_name`, `current_season`, `total_scores`, `repeat_type`, `gameset_num`, `icon_type`, `battle_time`, `red_team`, `blue_team`, `start_daytime`, `start_time`, `end_daytime`, `end_time`, `attributes` (verified MK8D rule badges), `team_scores` (and optional `name` on each score row) | Mario Kart 8, 8 Deluxe, 7 |
 | `GET /mktv?owner=`, `GET /objects/{id}` | Mario Kart TV highlights and one object | Mario Kart 8 only |
 
-An object is `{id, owner, owner_name?, name, size, data_type, slot, tags, meta_size, meta_hex, thumbnail, rating, youtube_id, created, updated}` plus optional ghost fields `{course, time_ms, time, name}`; the site uses `id`, `owner`, `name`, `size`, `time`, `updated` for ghosts.
+An object is `{id, owner, owner_name?, name, size, data_type, slot, tags, meta_size, meta_hex, thumbnail, rating, youtube_id, created, updated}` plus optional ghost fields `{course, time_ms, time, name}` and Mario Kart Wii ghost metadata `{character_name, vehicle_name, controller_name, drift_type, laps_ms}`; the site uses `id`, `owner`, `name`, `size`, `time`, `updated` (and the driver/vehicle/drift summary on Mario Kart Wii) for ghosts.
 
 ## Mario Kart 8: what is a fact and what is inferred
 

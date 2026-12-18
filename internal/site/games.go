@@ -51,6 +51,23 @@ var mkwCourses = []string{
 	"N64 Bowser's Castle", "N64 DK's Jungle Parkway", "GBA Bowser Castle 3", "GBA Shy Guy Beach",
 }
 
+// mkwRegion mirrors MarioKartWiiLeaderboardRegionId (0=Worldwide..7=China) in wfc-common.
+type mkwRegion struct {
+	ID   string // "" represents Worldwide (0)
+	Name string
+}
+
+var mkwRegions = []mkwRegion{
+	{ID: "", Name: "Worldwide"},
+	{ID: "1", Name: "Japan"},
+	{ID: "2", Name: "United States"},
+	{ID: "3", Name: "Europe"},
+	{ID: "4", Name: "Australia"},
+	{ID: "5", Name: "Taiwan"},
+	{ID: "6", Name: "Korea"},
+	{ID: "7", Name: "China"},
+}
+
 func gameDefs() []gameDef {
 	return []gameDef{
 		{Game: Game{Slug: "mk8", RankingsSlug: "mario-kart-8", Name: "Mario Kart 8", Console: "Wii U", Home: "/mk8", Base: "",

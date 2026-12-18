@@ -1,5 +1,9 @@
 {{define "page"}}{{template "head" .}}
 <div class="page-head"><h1>{{.Game.TournamentsLabel}}</h1><p>{{if eq .Game.TournamentsLabel "Communities"}}Communities created in the game, newest first.{{else}}Official Weekend Cups and community tournaments, newest first.{{end}}</p></div>
+{{if or (eq .Game.Slug "mk8") (eq .Game.Slug "mk8d")}}<nav class="ctabs filter-bar" aria-label="Filter">
+  <a href="{{.Game.Base}}/tournaments"{{if not .Data.Official}} aria-current="page"{{end}}>All</a>
+  <a href="{{.Game.Base}}/tournaments?official=true"{{if .Data.Official}} aria-current="page"{{end}}>Official only</a>
+</nav>{{end}}
 {{if .Data.Unsupported}}{{template "empty" "This feature is unavailable on this server."}}{{else if .Data.Items}}
 <ul class="card rows">{{range .Data.Items}}<li>
   <a class="name" href="{{$.Game.Base}}/tournaments/{{.ID}}">{{$.Game.TournamentTitle .}}</a>
@@ -7,7 +11,7 @@
     {{if .Official}}<span class="badge official">Official</span>{{end}}
     {{if .Status}}<span class="badge {{.StatusClass}}">{{.Status}}</span>{{end}}
   </span>{{end}}
-  <span class="sub">{{.Participants}} player{{if ne .Participants 1}}s{{end}}{{if .Code}} · code <code>{{.FormattedCode}}</code>{{end}}{{if .RepeatLabel}} · {{.RepeatLabel}}{{end}}{{if not .Created.IsZero}} · {{ago .Created}}{{end}}</span>
+  <span class="sub">{{.Participants}} player{{if ne .Participants 1}}s{{end}}{{if .Code}} · code <code>{{.FormattedCode}}</code>{{end}}{{if .RepeatLabel}} · {{.RepeatLabel}}{{end}}{{if not .Created.IsZero}} · {{agoHTML .Created}}{{end}}</span>
 </li>{{end}}</ul>
 {{template "pager" .Data.Pager}}
 {{else}}{{template "empty" "Nothing has been created here yet."}}{{end}}

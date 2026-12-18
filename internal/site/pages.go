@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"log"
 	"net/http"
+	"net/url"
 	"sort"
 	"strconv"
 	"sync"
@@ -62,7 +63,40 @@ type gameHomeData struct {
 	Highlights                  []Object
 	Courses                     []Course
 	Tournaments                 []Tournament
+	CC                          string
 	Stats                       struct{ Highlights, Ranked, Ghosts, Tournaments int }
+}
+
+func ccParam(r *http.Request) string {
+	switch r.URL.Query().Get("cc") {
+	case "150":
+		return "150"
+	case "200":
+		return "200"
+	default:
+		return ""
+	}
+}
+
+func matchesCC(g *Game, course int, cc string) bool {
+	if g.Slug != "mk8d" || cc == "" {
+		return true
+	}
+	_, class := deluxeTrack(course)
+	return class == cc+"cc"
+}
+
+func mkwRegionParam(r *http.Request) string {
+	v := r.URL.Query().Get("region")
+	if v == "" || v == "0" {
+		return ""
+	}
+	for _, reg := range mkwRegions {
+		if reg.ID == v {
+			return v
+		}
+	}
+	return ""
 }
 
 func (s *Site) gameHome(g *Game, w http.ResponseWriter, r *http.Request) {
@@ -74,7 +108,18 @@ func (s *Site) gameHome(g *Game, w http.ResponseWriter, r *http.Request) {
 		s.fail(w, r, g, err)
 		return
 	}
-	d.Courses = cs
+	if g.Slug == "mk8d" {
+		d.CC = ccParam(r)
+	}
+	if d.CC != "" {
+		for _, c := range cs {
+			if matchesCC(g, c.Course, d.CC) {
+				d.Courses = append(d.Courses, c)
+			}
+		}
+	} else {
+		d.Courses = cs
+	}
 	ranked := map[int]bool{}
 	for _, c := range cs {
 		if c.Ranked > 0 {
@@ -157,6 +202,8 @@ type courseData struct {
 	Offset     int
 	Standing   *PlayerRank
 	GhostPager Pager
+	Region     string
+	Regions    []mkwRegion
 }
 
 type userResults struct {
@@ -180,22 +227,38 @@ func (s *Site) courseView(g *Game, w http.ResponseWriter, r *http.Request) {
 	}
 	pg := pageParam(r)
 	ctx := r.Context()
-	d := courseData{Course: n, Offset: (pg - 1) * pageSize}
-	// The numbers come from the openpak.org rankings API, the same every OpenPak site shows; the
-	// game's own read API answers when openpak.org fails or returns an empty list.
-	pubRanks, pubErr := s.publicRanks(ctx, g, n, d.Offset)
-	if pubErr != nil || (len(pubRanks.Items) == 0 && pubRanks.Total == 0) {
-		fallback, fbErr := getList[Rank](ctx, g.api, fmt.Sprintf("/courses/%d/rankings?%s", n, q(pageSize, d.Offset, "")))
-		if fbErr == nil && (pubErr != nil || !fallback.Unsupported) {
-			d.Ranks = fallback
-		} else if pubErr == nil {
-			d.Ranks = pubRanks
-		} else {
-			s.fail(w, r, g, fbErr)
+	var region string
+	var regions []mkwRegion
+	if g.Slug == "mkw" {
+		region = mkwRegionParam(r)
+		regions = mkwRegions
+	}
+	d := courseData{Course: n, Offset: (pg - 1) * pageSize, Region: region, Regions: regions}
+	if region != "" {
+		// Regional Mario Kart Wii rankings come straight from the game API; publicRanks is worldwide.
+		ranks, err := getList[Rank](ctx, g.api, fmt.Sprintf("/courses/%d/rankings?%s&region=%s", n, q(pageSize, d.Offset, ""), region))
+		if err != nil {
+			s.fail(w, r, g, err)
 			return
 		}
+		d.Ranks = ranks
 	} else {
-		d.Ranks = pubRanks
+		// The numbers come from the openpak.org rankings API, the same every OpenPak site shows; the
+		// game's own read API answers when openpak.org fails or returns an empty list.
+		pubRanks, pubErr := s.publicRanks(ctx, g, n, d.Offset)
+		if pubErr != nil || (len(pubRanks.Items) == 0 && pubRanks.Total == 0) {
+			fallback, fbErr := getList[Rank](ctx, g.api, fmt.Sprintf("/courses/%d/rankings?%s", n, q(pageSize, d.Offset, "")))
+			if fbErr == nil && (pubErr != nil || !fallback.Unsupported) {
+				d.Ranks = fallback
+			} else if pubErr == nil {
+				d.Ranks = pubRanks
+			} else {
+				s.fail(w, r, g, fbErr)
+				return
+			}
+		} else {
+			d.Ranks = pubRanks
+		}
 	}
 	if g.Ghosts {
 		ghostPage := pageNumber(r, "ghost_page")
@@ -211,7 +274,11 @@ func (s *Site) courseView(g *Game, w http.ResponseWriter, r *http.Request) {
 			s.fail(w, r, g, err)
 			return
 		}
-		d.GhostPager = listPager(ghostPage, d.Ghosts.Total, 10, fmt.Sprintf("%s/courses/%d?page=%d", g.Base, n, pg), "ghost_page", "#ghosts")
+		ghostBase := fmt.Sprintf("%s/courses/%d?page=%d", g.Base, n, pg)
+		if region != "" {
+			ghostBase += "&region=" + region
+		}
+		d.GhostPager = listPager(ghostPage, d.Ghosts.Total, 10, ghostBase, "ghost_page", "#ghosts")
 	}
 	if p, ok := s.player(r); ok {
 		if id := g.Identity(&p); id != "" {
@@ -225,9 +292,16 @@ func (s *Site) courseView(g *Game, w http.ResponseWriter, r *http.Request) {
 			}
 		}
 	}
-	base := fmt.Sprintf("%s/courses/%d", g.Base, n)
+	baseVals := url.Values{}
+	if region != "" {
+		baseVals.Set("region", region)
+	}
 	if gp := pageNumber(r, "ghost_page"); gp > 1 {
-		base += fmt.Sprintf("?ghost_page=%d", gp)
+		baseVals.Set("ghost_page", strconv.Itoa(gp))
+	}
+	base := fmt.Sprintf("%s/courses/%d", g.Base, n)
+	if enc := baseVals.Encode(); enc != "" {
+		base += "?" + enc
 	}
 	d.Pager = pager(pg, d.Ranks.Total, base)
 	s.render(w, r, g, 200, "course", g.CourseName(n), d)
@@ -249,6 +323,10 @@ func (s *Site) ghosts(g *Game, w http.ResponseWriter, r *http.Request) {
 		s.fail(w, r, g, err)
 		return
 	}
+	var cc string
+	if g.Slug == "mk8d" {
+		cc = ccParam(r)
+	}
 	var (
 		wg          sync.WaitGroup
 		mu          sync.Mutex
@@ -258,7 +336,7 @@ func (s *Site) ghosts(g *Game, w http.ResponseWriter, r *http.Request) {
 	)
 	sem := make(chan struct{}, 8)
 	for _, c := range cs {
-		if c.Ghosts == 0 {
+		if c.Ghosts == 0 || !matchesCC(g, c.Course, cc) {
 			continue
 		}
 		wg.Add(1)
@@ -291,12 +369,20 @@ func (s *Site) ghosts(g *Game, w http.ResponseWriter, r *http.Request) {
 	s.render(w, r, g, 200, "ghosts", g.Name+" ghosts", struct {
 		Unsupported bool
 		Groups      []ghostGroup
-	}{unsupported && len(groups) == 0, groups})
+		CC          string
+	}{unsupported && len(groups) == 0, groups, cc})
 }
 
 func (s *Site) tournaments(g *Game, w http.ResponseWriter, r *http.Request) {
 	pg := pageParam(r)
-	p, err := getList[Tournament](r.Context(), g.api, "/tournaments?"+q(pageSize, (pg-1)*pageSize, ""))
+	official := (g.Slug == "mk8" || g.Slug == "mk8d") && r.URL.Query().Get("official") == "true"
+	query := q(pageSize, (pg-1)*pageSize, "")
+	base := g.Base + "/tournaments"
+	if official {
+		query += "&official=true"
+		base += "?official=true"
+	}
+	p, err := getList[Tournament](r.Context(), g.api, "/tournaments?"+query)
 	if err != nil {
 		s.fail(w, r, g, err)
 		return
@@ -307,7 +393,8 @@ func (s *Site) tournaments(g *Game, w http.ResponseWriter, r *http.Request) {
 		Items       []Tournament
 		Total       int
 		Pager       Pager
-	}{p.Unsupported, p.Items, p.Total, pager(pg, p.Total, g.Base+"/tournaments")})
+		Official    bool
+	}{p.Unsupported, p.Items, p.Total, pager(pg, p.Total, base), official})
 }
 
 func lower(s string) string {
@@ -317,9 +404,12 @@ func lower(s string) string {
 	return "tournaments"
 }
 
+const tournamentPageSize = 100
+
 type tournamentData struct {
 	Tournament
 	RequestedSeason int
+	Pager           Pager
 }
 
 func (s *Site) tournament(g *Game, w http.ResponseWriter, r *http.Request) {
@@ -328,7 +418,12 @@ func (s *Site) tournament(g *Game, w http.ResponseWriter, r *http.Request) {
 		s.fail(w, r, g, errNotFound)
 		return
 	}
-	path := fmt.Sprintf("/tournaments/%d", id)
+	pg := pageParam(r)
+	vals := url.Values{
+		"limit":  {strconv.Itoa(tournamentPageSize)},
+		"offset": {strconv.Itoa((pg - 1) * tournamentPageSize)},
+	}
+	base := fmt.Sprintf("%s/tournaments/%d", g.Base, id)
 	var reqSeason int
 	if v := r.URL.Query().Get("season"); v != "" {
 		n, err := strconv.Atoi(v)
@@ -337,8 +432,10 @@ func (s *Site) tournament(g *Game, w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		reqSeason = n
-		path += "?season=" + strconv.Itoa(n)
+		vals.Set("season", strconv.Itoa(n))
+		base += "?season=" + strconv.Itoa(n)
 	}
+	path := fmt.Sprintf("/tournaments/%d?%s", id, vals.Encode())
 	t, err := get[Tournament](r.Context(), g.api, path)
 	if errors.Is(err, errUnsupported) {
 		err = errNotFound
@@ -347,7 +444,8 @@ func (s *Site) tournament(g *Game, w http.ResponseWriter, r *http.Request) {
 		s.fail(w, r, g, err)
 		return
 	}
-	s.render(w, r, g, 200, "tournament", g.TournamentTitle(t), tournamentData{t, reqSeason})
+	p := listPager(pg, t.TotalScores, tournamentPageSize, base, "page", "")
+	s.render(w, r, g, 200, "tournament", g.TournamentTitle(t), tournamentData{Tournament: t, RequestedSeason: reqSeason, Pager: p})
 }
 
 type cupEntry struct {

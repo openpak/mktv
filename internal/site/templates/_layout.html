@@ -35,7 +35,7 @@
     </nav>
     {{if .SignIn}}<div class="ml-auto">
       {{if .Player}}
-        <a class="btn ghost" href="/auth/logout">Sign out</a>
+        <form class="inline" method="post" action="/auth/logout"><button type="submit" class="btn ghost">Sign out</button></form>
         <a class="avatar-btn" href="/me" aria-label="Your results" title="{{.Player.Display}}">{{.Player.Initial}}</a>
       {{else}}
         <a class="btn ghost" href="/auth/login?next={{.Next}}">Sign in</a>
@@ -94,7 +94,7 @@
 
 {{define "tile"}}<li><a class="tile sel" href="/highlights/{{.ID}}">
   {{if .Thumbnail}}<img src="/media/{{.Thumbnail}}" alt="" loading="lazy" width="320" height="180">{{else}}<span class="nothumb" aria-hidden="true">TV</span>{{end}}
-  <span class="cap"><b>{{if .Name}}{{.Name}}{{else}}Highlight {{.ID}}{{end}}</b><span>{{if .OwnerName}}{{.OwnerName}}{{else}}Player {{.Owner}}{{end}} · {{ago .Created}}</span></span>
+  <span class="cap"><b>{{if .Name}}{{.Name}}{{else}}Highlight {{.ID}}{{end}}</b><span>{{if .OwnerName}}{{.OwnerName}}{{else}}Player {{.Owner}}{{end}} · {{agoHTML .Created}}</span></span>
 </a></li>{{end}}
 
 {{/* One empty state for every list on every page. */}}

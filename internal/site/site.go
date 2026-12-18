@@ -66,8 +66,10 @@ func New(cfg Config) (*Site, error) {
 	funcs := template.FuncMap{
 		"course":   func(g *Game, n int) string { return g.CourseName(n) },
 		"ago":      ago,
+		"agoHTML":  agoHTML,
 		"date":     func(t time.Time) string { return t.UTC().Format("2006-01-02") },
 		"datetime": func(t time.Time) string { return t.UTC().Format("2006-01-02 15:04 UTC") },
+		"timeHTML": timeHTML,
 		"bytes":    humanBytes,
 		"yt":       youtubeEmbed,
 		"add":      func(a int64, b int) int64 { return a + int64(b) },
@@ -120,7 +122,7 @@ func New(cfg Config) (*Site, error) {
 	s.mux.HandleFunc("GET /me", s.me)
 	s.mux.HandleFunc("GET /auth/login", s.authLogin)
 	s.mux.HandleFunc("GET /auth/callback", s.authCallback)
-	s.mux.HandleFunc("GET /auth/logout", s.authLogout)
+	s.mux.HandleFunc("POST /auth/logout", s.authLogout)
 	s.mux.HandleFunc("GET /healthz", func(w http.ResponseWriter, _ *http.Request) { fmt.Fprintln(w, "ok mktv") })
 	s.mux.HandleFunc("GET /readyz", s.ready)
 	s.mux.HandleFunc("GET /static/", func(w http.ResponseWriter, r *http.Request) {
@@ -343,6 +345,16 @@ func ago(t time.Time) string {
 		return fmt.Sprintf("%d days ago", int(d.Hours()/24))
 	}
 	return t.UTC().Format("2006-01-02")
+}
+
+func timeHTML(t time.Time) template.HTML {
+	u := t.UTC()
+	return template.HTML(fmt.Sprintf(`<time datetime="%s">%s</time>`, u.Format(time.RFC3339), u.Format("2006-01-02 15:04 UTC")))
+}
+
+func agoHTML(t time.Time) template.HTML {
+	u := t.UTC()
+	return template.HTML(fmt.Sprintf(`<time datetime="%s" title="%s">%s</time>`, u.Format(time.RFC3339), u.Format("2006-01-02 15:04 UTC"), ago(u)))
 }
 
 func humanBytes(n int64) string {

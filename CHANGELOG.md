@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+- **Tournament pagination & rule badges**: Paginate tournament leaderboards in pages of 100 using `limit`/`offset` and `total_scores` (preserving `?season=` in pager links), and render verified MK8D rule badges (`150cc Grand Prix`, `No Teams`/`Team Game`, `All Vehicles`) when present.
+- **Inline ranking ghost links**: Show a `Ghost` download column on course ranking tables whenever at least one row on the page carries a `ghost` object ID.
+- **Mario Kart Wii metadata & regional rankings**: Decode optional MKW ghost fields (`character_name`, `vehicle_name`, `controller_name`, `drift_type`, `laps_ms`), display the compact driver/vehicle/drift combo on MKW ghost rows, and add a region filter bar (`Worldwide` plus regions `1`–`7`) on MKW course pages (querying the game API directly and preserving `region` in pager links).
+- **Filters, semantic time, `POST /auth/logout` & cache hygiene**:
+  - Add `All` / `150cc` / `200cc` filters on MK8D game home and ghosts pages (`?cc=150`/`?cc=200`), and `All` / `Official only` filter links on MK8/MK8D tournament lists (`?official=true`).
+  - Wrap rendered timestamps in semantic `<time datetime="...">` elements (keeping UTC text as default, no inline scripts).
+  - Switch `/auth/logout` from `GET` to `POST` with an inline nav form.
+  - Evict expired entries before clearing the full API response cache above 512 entries, and coalesce concurrent identical cache-miss GETs while honoring waiter context cancellation.
 - **Public rankings fallback & readiness**: Fall back to the game's own rankings API when the public rankings API returns an empty HTTP 200 (keeping the empty 200 if the game API fails), log the failing game and step on `/readyz`, and check the game's rankings endpoint before failing `/readyz` on an empty public ranking.
 - **Ghost & media handling**: Return HTTP 200 with the unavailable empty state on `/ghosts` when the upstream reports unsupported; preserve sanitized attachment filenames (such as `.rkg`) from upstream `Content-Disposition` headers and cache ghost downloads for one hour.
 - **Tournaments & Weekend Cups**:

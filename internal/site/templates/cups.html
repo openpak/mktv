@@ -18,8 +18,8 @@
     {{.Tournament.Participants}} player{{if ne .Tournament.Participants 1}}s{{end}}
     {{if .Tournament.HasTeams}} · {{.Tournament.RedLabel}} {{.Tournament.RedScore}} vs {{.Tournament.BlueLabel}} {{.Tournament.BlueScore}}{{end}}
     {{if .Tournament.Code}} · code <code>{{.Tournament.FormattedCode}}</code>{{end}}
-    {{with .Tournament.Start}} · starts {{datetime .}}{{end}}
-    {{with .Tournament.End}} · ends {{datetime .}}{{end}}
+    {{with .Tournament.Start}} · starts {{timeHTML .}}{{end}}
+    {{with .Tournament.End}} · ends {{timeHTML .}}{{end}}
   </span>
 </li>{{end}}
 </ul>

@@ -39,9 +39,35 @@ type Object struct {
 	Created   time.Time `json:"created"`
 	Updated   time.Time `json:"updated"`
 	// Optional ghost fields.
-	Course *int   `json:"course"`
-	TimeMS int64  `json:"time_ms"`
-	Time   string `json:"time"`
+	Course         *int   `json:"course"`
+	TimeMS         int64  `json:"time_ms"`
+	Time           string `json:"time"`
+	CharacterName  string `json:"character_name,omitempty"`
+	VehicleName    string `json:"vehicle_name,omitempty"`
+	ControllerName string `json:"controller_name,omitempty"`
+	DriftType      string `json:"drift_type,omitempty"`
+	LapsMs         []int  `json:"laps_ms,omitempty"`
+}
+
+// Combo returns a compact driver/vehicle/drift summary when present (Mario Kart Wii).
+func (o Object) Combo() string {
+	var parts []string
+	if o.CharacterName != "" {
+		parts = append(parts, o.CharacterName)
+	}
+	if o.VehicleName != "" {
+		parts = append(parts, o.VehicleName)
+	}
+	switch strings.ToLower(o.DriftType) {
+	case "manual":
+		parts = append(parts, "Manual")
+	case "automatic":
+		parts = append(parts, "Automatic")
+	case "":
+	default:
+		parts = append(parts, o.DriftType)
+	}
+	return strings.Join(parts, " · ")
 }
 
 type Rank struct {
@@ -51,6 +77,7 @@ type Rank struct {
 	TimeMS  int64     `json:"time_ms"`
 	Time    string    `json:"time"`
 	Updated time.Time `json:"updated"`
+	Ghost   uint64    `json:"ghost,omitempty"`
 }
 
 type Course struct {
@@ -101,6 +128,7 @@ type Tournament struct {
 	Participants  int64      `json:"participants"`
 	Season        int64      `json:"season"`
 	CurrentSeason int64      `json:"current_season,omitempty"`
+	TotalScores   int        `json:"total_scores,omitempty"`
 	Created       time.Time  `json:"created"`
 	Scores        []Score    `json:"scores"`
 }
@@ -221,6 +249,30 @@ func (t Tournament) TeamLabel(teamID int) string {
 	}
 }
 
+// RuleBadges returns labels for strictly verified tournament attribute values.
+// Unverified or unknown values are omitted.
+func (t Tournament) RuleBadges(slug string) []string {
+	if slug != "mk8d" || len(t.Attributes) == 0 {
+		return nil
+	}
+	var out []string
+	if len(t.Attributes) > 1 && t.Attributes[1] == 3 {
+		out = append(out, "150cc Grand Prix")
+	}
+	if len(t.Attributes) > 3 {
+		switch t.Attributes[3] {
+		case 1:
+			out = append(out, "No Teams")
+		case 2:
+			out = append(out, "Team Game")
+		}
+	}
+	if len(t.Attributes) > 4 && t.Attributes[4] == 1 {
+		out = append(out, "All Vehicles")
+	}
+	return out
+}
+
 type Page[T any] struct {
 	Unsupported bool `json:"-"`
 	Total       int  `json:"total"`
@@ -262,8 +314,9 @@ type apiClient struct {
 	http   *http.Client
 	ttl    time.Duration
 
-	mu    sync.Mutex
-	cache map[string]cached
+	mu       sync.Mutex
+	cache    map[string]cached
+	inflight map[string]*inflightCall
 }
 
 type cached struct {
@@ -271,48 +324,110 @@ type cached struct {
 	body []byte
 }
 
+type inflightCall struct {
+	done chan struct{}
+	body []byte
+	err  error
+}
+
 func newAPIClient(base, prefix, key string) *apiClient {
-	return &apiClient{base: base, prefix: prefix, key: key, http: &http.Client{Timeout: 6 * time.Second}, ttl: 10 * time.Second, cache: map[string]cached{}}
+	return &apiClient{
+		base:     base,
+		prefix:   prefix,
+		key:      key,
+		http:     &http.Client{Timeout: 6 * time.Second},
+		ttl:      10 * time.Second,
+		cache:    map[string]cached{},
+		inflight: map[string]*inflightCall{},
+	}
 }
 
 func (c *apiClient) raw(ctx context.Context, path string) ([]byte, error) {
+	if err := ctx.Err(); err != nil {
+		return nil, err
+	}
 	c.mu.Lock()
 	if e, ok := c.cache[path]; ok && time.Since(e.at) < c.ttl {
 		c.mu.Unlock()
 		return e.body, nil
 	}
-	c.mu.Unlock()
-	req, err := http.NewRequestWithContext(ctx, http.MethodGet, c.base+c.prefix+path, nil)
-	if err == nil && c.key != "" {
-		req.Header.Set("X-WFC-Internal-Key", c.key)
+	if c.inflight == nil {
+		c.inflight = map[string]*inflightCall{}
 	}
+	call, ok := c.inflight[path]
+	if !ok {
+		call = &inflightCall{done: make(chan struct{})}
+		c.inflight[path] = call
+		go c.fetch(ctx, path, call)
+	}
+	c.mu.Unlock()
+	select {
+	case <-call.done:
+		return call.body, call.err
+	case <-ctx.Done():
+		return nil, ctx.Err()
+	}
+}
+
+func (c *apiClient) fetch(ctx context.Context, path string, call *inflightCall) {
+	defer func() {
+		c.mu.Lock()
+		delete(c.inflight, path)
+		if call.err == nil {
+			now := time.Now()
+			if len(c.cache) > 512 {
+				for k, v := range c.cache {
+					if now.Sub(v.at) >= c.ttl {
+						delete(c.cache, k)
+					}
+				}
+				if len(c.cache) > 512 {
+					c.cache = map[string]cached{}
+				}
+			}
+			if c.cache == nil {
+				c.cache = map[string]cached{}
+			}
+			c.cache[path] = cached{now, call.body}
+		}
+		c.mu.Unlock()
+		close(call.done)
+	}()
+	timeout := c.http.Timeout
+	if timeout <= 0 {
+		timeout = 6 * time.Second
+	}
+	fctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), timeout)
+	defer cancel()
+	req, err := http.NewRequestWithContext(fctx, http.MethodGet, c.base+c.prefix+path, nil)
 	if err != nil {
-		return nil, err
+		call.err = err
+		return
+	}
+	if c.key != "" {
+		req.Header.Set("X-WFC-Internal-Key", c.key)
 	}
 	resp, err := c.http.Do(req)
 	if err != nil {
-		return nil, err
+		call.err = err
+		return
 	}
 	defer resp.Body.Close()
 	body, err := io.ReadAll(io.LimitReader(resp.Body, 4<<20))
 	if err != nil {
-		return nil, err
+		call.err = err
+		return
 	}
 	switch {
 	case resp.StatusCode == http.StatusNotFound:
-		return nil, errNotFound
+		call.err = errNotFound
 	case resp.StatusCode == http.StatusNotImplemented:
-		return nil, errUnsupported
+		call.err = errUnsupported
 	case resp.StatusCode != http.StatusOK:
-		return nil, fmt.Errorf("api %s: %s", path, resp.Status)
+		call.err = fmt.Errorf("api %s: %s", path, resp.Status)
+	default:
+		call.body = body
 	}
-	c.mu.Lock()
-	if len(c.cache) > 512 {
-		c.cache = map[string]cached{}
-	}
-	c.cache[path] = cached{time.Now(), body}
-	c.mu.Unlock()
-	return body, nil
 }
 
 func get[T any](ctx context.Context, c *apiClient, path string) (T, error) {

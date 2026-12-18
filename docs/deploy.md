@@ -14,7 +14,7 @@ Environment=MKTV_API_URL=http://openpak-mario-kart-8:22853 MKTV_MK8D_API_URL=htt
 
 `mktv.env` (mode 0600) holds `MKTV_SESSION_KEY` (32+ random characters), `SSO_CLIENT_OPENKART_SECRET` (the same value as in the website's `.env`) and `MKTV_MKW_API_KEY` (wfc-race's `X-WFC-Internal-Key`). Sign-in is off unless `MKTV_CORE_URL`, the secret and the key are all set.
 
-Sign-in is openpak.org single sign-on (client `openkart`; the contract is `docs/sso.md` in the website repo): `/auth/login` redirects to `https://openpak.org/account/sso/authorize`, `/auth/callback` swaps the code at `POST $MKTV_CORE_URL/internal/sso/token`, `GET /auth/logout` ends only the site session and redirects (303) to `/`; openpak.org stays signed in. The registered redirect origin is `https://kart.openpak.org` (the only address; the old long host is gone).
+Sign-in is openpak.org single sign-on (client `openkart`; the contract is `docs/sso.md` in the website repo): `/auth/login` redirects to `https://openpak.org/account/sso/authorize`, `/auth/callback` swaps the code at `POST $MKTV_CORE_URL/internal/sso/token`, `POST /auth/logout` ends only the site session and redirects (303) to `/`; openpak.org stays signed in. The registered redirect origin is `https://kart.openpak.org` (the only address; the old long host is gone).
 
 The game side, one read-only API per game, on the container network and never published. A game whose address is unset is not offered, so the games can be turned on one at a time:
 

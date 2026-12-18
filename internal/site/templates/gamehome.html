@@ -21,6 +21,11 @@
 {{end}}
 
 <h2>Courses</h2>
+{{if eq .Game.Slug "mk8d"}}<nav class="ctabs filter-bar" aria-label="Engine class">
+  <a href="{{.Game.Home}}"{{if eq .Data.CC ""}} aria-current="page"{{end}}>All</a>
+  <a href="{{.Game.Home}}?cc=150"{{if eq .Data.CC "150"}} aria-current="page"{{end}}>150cc</a>
+  <a href="{{.Game.Home}}?cc=200"{{if eq .Data.CC "200"}} aria-current="page"{{end}}>200cc</a>
+</nav>{{end}}
 {{if .Data.Courses}}
 <ul class="chips">{{range .Data.Courses}}<li><a class="chip sel" href="{{$.Game.Base}}/courses/{{.Course}}">{{course $.Game .Course}} <small>{{.Ranked}} time{{if ne .Ranked 1}}s{{end}}</small></a></li>{{end}}</ul>
 {{else}}{{template "empty" "No time trial has been submitted yet."}}{{end}}
@@ -34,7 +39,7 @@
     {{if .Official}}<span class="badge official">Official</span>{{end}}
     {{if .Status}}<span class="badge {{.StatusClass}}">{{.Status}}</span>{{end}}
   </span>{{end}}
-  <span class="sub">{{.Participants}} player{{if ne .Participants 1}}s{{end}}{{if .Code}} · code <code>{{.FormattedCode}}</code>{{end}}{{if not .Created.IsZero}} · {{ago .Created}}{{end}}</span>
+  <span class="sub">{{.Participants}} player{{if ne .Participants 1}}s{{end}}{{if .Code}} · code <code>{{.FormattedCode}}</code>{{end}}{{if not .Created.IsZero}} · {{agoHTML .Created}}{{end}}</span>
 </li>{{end}}</ul>
 <p><a class="link-arrow" href="{{.Game.Base}}/tournaments">All {{if eq .Game.TournamentsLabel "Communities"}}communities{{else}}tournaments{{end}}</a></p>
 {{else}}{{template "empty" (print "Nothing has been created here yet.")}}{{end}}

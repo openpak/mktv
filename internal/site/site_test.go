@@ -1,13 +1,17 @@
 package site
 
 import (
+	"context"
 	"crypto/sha256"
 	"encoding/base64"
 	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
+	"slices"
 	"strings"
+	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 )
@@ -256,9 +260,13 @@ func startLogin(t *testing.T, s *Site, f *fakeSSO, target string) (*url.URL, *ht
 
 func TestSignInOff(t *testing.T) {
 	s := newSite(t, "")
-	for _, p := range []string{"/auth/login", "/auth/callback", "/auth/logout"} {
-		if c := do(s, "GET", p, nil).Code; c != 404 {
-			t.Errorf("%s must not exist without sign-in configured: %d", p, c)
+	for _, tc := range []struct{ method, path string }{
+		{"GET", "/auth/login"},
+		{"GET", "/auth/callback"},
+		{"POST", "/auth/logout"},
+	} {
+		if c := do(s, tc.method, tc.path, nil).Code; c != 404 {
+			t.Errorf("%s %s must not exist without sign-in configured: %d", tc.method, tc.path, c)
 		}
 	}
 	if body := do(s, "GET", "/", nil).Body.String(); strings.Contains(body, "Sign in") {
@@ -307,9 +315,10 @@ func TestCallbackHappyPath(t *testing.T) {
 	if strings.Contains(sess.Value, "s3cret") {
 		t.Error("no secret in the session")
 	}
-	// The header now shows the account chip and a Sign out link, and still no form.
+	// The header now shows the account chip and a POST Sign out form.
 	page := do(s, "GET", "/about", nil, sess).Body.String()
-	if !strings.Contains(page, `href="/auth/logout"`) || !strings.Contains(page, `class="avatar-btn"`) || !strings.Contains(page, `title="Mario"`) || strings.Contains(page, "<form") {
+	if !strings.Contains(page, `<form class="inline" method="post" action="/auth/logout"><button type="submit" class="btn ghost">Sign out</button></form>`) ||
+		strings.Contains(page, `href="/auth/logout"`) || !strings.Contains(page, `class="avatar-btn"`) || !strings.Contains(page, `title="Mario"`) {
 		t.Errorf("signed-in header: %s", page)
 	}
 	me := do(s, "GET", "/me", nil, sess)
@@ -327,8 +336,12 @@ func TestCallbackHappyPath(t *testing.T) {
 	if c := do(s, "GET", "/me", nil).Code; c != 303 {
 		t.Errorf("anonymous /me: %d", c)
 	}
-	// Sign out clears only this site's session and returns home; openpak.org is never visited.
-	out := do(s, "GET", "/auth/logout", nil, sess)
+	// GET /auth/logout must not sign the user out (matches GET / 404 catch-all).
+	if w := do(s, "GET", "/auth/logout", nil, sess); w.Code != http.StatusNotFound || len(w.Result().Cookies()) != 0 {
+		t.Errorf("GET logout: %d cookies=%v, want 404 and no cookies", w.Code, w.Result().Cookies())
+	}
+	// POST /auth/logout clears only this site's session and returns home; openpak.org is never visited.
+	out := do(s, "POST", "/auth/logout", nil, sess)
 	loc := out.Header().Get("Location")
 	if out.Code != 303 || loc != "/" {
 		t.Errorf("logout: %d %s", out.Code, loc)
@@ -822,5 +835,279 @@ func TestSEOHeadNoInlineStyleAndLoginNextQuery(t *testing.T) {
 	p := pager(2, 60, "/courses/4")
 	if p.Prev != "/courses/4?page=1" || p.Next != "/courses/4?page=3" {
 		t.Fatalf("pager: %+v", p)
+	}
+}
+
+func TestTournamentLeaderboardPaginationAndRuleBadges(t *testing.T) {
+	badges := (Tournament{Attributes: []int64{1, 3, 1, 1, 1, 1, 1}}).RuleBadges("mk8d")
+	if !slices.Equal(badges, []string{"150cc Grand Prix", "No Teams", "All Vehicles"}) {
+		t.Fatalf("mk8d solo badges = %v", badges)
+	}
+	teamBadges := (Tournament{Attributes: []int64{1, 9, 2, 2, 9}}).RuleBadges("mk8d")
+	if !slices.Equal(teamBadges, []string{"Team Game"}) {
+		t.Fatalf("mk8d team badges = %v", teamBadges)
+	}
+	if got := (Tournament{Attributes: []int64{1, 3, 1, 1, 1}}).RuleBadges("mk8"); got != nil {
+		t.Fatalf("mk8 badges = %v, want nil", got)
+	}
+
+	var gotQuery string
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		gotQuery = r.URL.RawQuery
+		switch r.URL.Path {
+		case "/api/v1/tournaments/1":
+			fmt.Fprint(w, `{"id":1,"name":"Big Cup","official":true,"season":3,"current_season":4,"total_scores":250,"attributes":[1,3,1,2,1],"start":"2026-12-01T10:30:00Z","scores":[{"rank":101,"player":"10","score":50,"updated":"2026-12-02T11:00:00Z"}]}`)
+		case "/api/v1/tournaments/2":
+			fmt.Fprint(w, `{"id":2,"name":"Small Cup","season":1,"total_scores":100,"scores":[{"rank":1,"player":"10","score":50,"updated":"2026-12-02T11:00:00Z"}]}`)
+		default:
+			http.NotFound(w, r)
+		}
+	}))
+	defer srv.Close()
+
+	s, err := New(Config{MK8DURL: srv.URL, OpenPakURL: "https://openpak.org"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	w := do(s, "GET", "/mk8d/tournaments/1?season=3&page=2", nil)
+	if w.Code != 200 {
+		t.Fatalf("status = %d", w.Code)
+	}
+	if gotQuery != "limit=100&offset=100&season=3" {
+		t.Errorf("upstream query = %q, want limit=100&offset=100&season=3", gotQuery)
+	}
+	b := w.Body.String()
+	for _, want := range []string{
+		"150cc Grand Prix",
+		"Team Game",
+		"All Vehicles",
+		`href="/mk8d/tournaments/1?season=3&amp;page=1"`,
+		`href="/mk8d/tournaments/1?season=3&amp;page=3"`,
+		"Page 2 of 3",
+		`<time datetime="2026-12-01T10:30:00Z">2026-12-01 10:30 UTC</time>`,
+		`<time datetime="2026-12-02T11:00:00Z"`,
+	} {
+		if !strings.Contains(b, want) {
+			t.Errorf("missing %q in %s", want, b)
+		}
+	}
+
+	sw := do(s, "GET", "/mk8d/tournaments/2", nil)
+	if sw.Code != 200 || strings.Contains(sw.Body.String(), `class="pager"`) {
+		t.Errorf("total_scores=100 must not render pager: %d", sw.Code)
+	}
+}
+
+func TestCourseRankingGhostLink(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch r.URL.Path {
+		case "/api/v1/courses":
+			fmt.Fprint(w, `{"items":[{"course":0,"ranked":2,"ghosts":0},{"course":1,"ranked":1,"ghosts":0}]}`)
+		case "/api/v1/courses/0/rankings":
+			fmt.Fprint(w, `{"total":2,"offset":0,"limit":20,"items":[{"rank":1,"player":"10","time":"1:20.000","updated":"2026-10-30T12:00:00Z","ghost":42},{"rank":2,"player":"11","time":"1:25.000","updated":"2026-10-30T12:00:00Z"}]}`)
+		case "/api/v1/courses/1/rankings":
+			fmt.Fprint(w, `{"total":1,"offset":0,"limit":20,"items":[{"rank":1,"player":"10","time":"1:20.000","updated":"2026-10-30T12:00:00Z"}]}`)
+		case "/api/v1/courses/0/ghosts", "/api/v1/courses/1/ghosts":
+			fmt.Fprint(w, `{"total":0,"offset":0,"limit":10,"items":[]}`)
+		default:
+			http.NotFound(w, r)
+		}
+	}))
+	defer srv.Close()
+
+	s, err := New(Config{MK8DURL: srv.URL, OpenPakURL: "https://openpak.org"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	s.pub.base = "http://127.0.0.1:1"
+
+	with := do(s, "GET", "/mk8d/courses/0", nil).Body.String()
+	if !strings.Contains(with, `<th scope="col">Ghost</th>`) || !strings.Contains(with, `<a href="/mk8d/media/42">Ghost</a>`) {
+		t.Errorf("expected inline ghost link: %s", with)
+	}
+	without := do(s, "GET", "/mk8d/courses/1", nil).Body.String()
+	if strings.Contains(without, `<th scope="col">Ghost</th>`) {
+		t.Errorf("unexpected Ghost column when no row has a ghost: %s", without)
+	}
+}
+
+func TestMKWComboAndRegionFilter(t *testing.T) {
+	var pubHits atomic.Int32
+	pub := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		pubHits.Add(1)
+		fmt.Fprint(w, `{"total":1,"offset":0,"limit":20,"rows":[{"rank":1,"account_id":"w1","name":"WorldOne","score":70000,"display":"1:10.000","updated_at":"2026-10-30T12:00:00Z"}]}`)
+	}))
+	defer pub.Close()
+
+	var lastRegion string
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch r.URL.Path {
+		case "/api/mkw/v1/courses":
+			fmt.Fprint(w, `{"items":[{"course":8,"ranked":25,"ghosts":1}]}`)
+		case "/api/mkw/v1/courses/8/rankings":
+			lastRegion = r.URL.Query().Get("region")
+			fmt.Fprint(w, `{"total":25,"offset":0,"limit":20,"items":[{"rank":1,"player":"77","name":"Kenta","time":"1:12.345","updated":"2026-10-30T12:00:00Z","ghost":99}]}`)
+		case "/api/mkw/v1/courses/8/ghosts":
+			fmt.Fprint(w, `{"total":15,"offset":0,"limit":10,"items":[{"id":99,"owner":"77","name":"Kenta","size":1024,"time":"1:12.345","character_name":"Funky Kong","vehicle_name":"Flame Runner","controller_name":"Wii Wheel","drift_type":"automatic","laps_ms":[24000,24100,24245],"updated":"2026-10-30T12:00:00Z"}]}`)
+		default:
+			http.NotFound(w, r)
+		}
+	}))
+	defer srv.Close()
+
+	s, err := New(Config{MKWURL: srv.URL, OpenPakURL: pub.URL})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	// Regional query bypasses publicRanks and queries game API directly.
+	w := do(s, "GET", "/mkw/courses/8?region=1", nil)
+	if w.Code != 200 {
+		t.Fatalf("status = %d", w.Code)
+	}
+	if pubHits.Load() != 0 || lastRegion != "1" {
+		t.Errorf("pubHits=%d lastRegion=%q, want 0 and 1", pubHits.Load(), lastRegion)
+	}
+	b := w.Body.String()
+	for _, want := range []string{
+		"aria-label=\"Region\"",
+		`href="/mkw/courses/8?region=1" aria-current="page">Japan</a>`,
+		"Kenta",
+		`<a href="/mkw/media/99">Ghost</a>`,
+		"Funky Kong · Flame Runner · Automatic",
+		`href="/mkw/courses/8?region=1&amp;page=2"`,
+		`href="/mkw/courses/8?page=1&amp;region=1&amp;ghost_page=2#ghosts"`,
+	} {
+		if !strings.Contains(b, want) {
+			t.Errorf("course missing %q in %s", want, b)
+		}
+	}
+
+	// MKW ghosts page also displays the combo summary.
+	gb := do(s, "GET", "/mkw/ghosts", nil).Body.String()
+	if !strings.Contains(gb, "Funky Kong · Flame Runner · Automatic") {
+		t.Errorf("ghosts page missing combo: %s", gb)
+	}
+
+	// Worldwide query (region=0 or omitted) uses publicRanks.
+	wb := do(s, "GET", "/mkw/courses/8?region=0", nil).Body.String()
+	if pubHits.Load() != 1 || !strings.Contains(wb, "WorldOne") {
+		t.Errorf("expected publicRanks on region=0 (pubHits=%d): %s", pubHits.Load(), wb)
+	}
+}
+
+func TestCCAndOfficialFilters(t *testing.T) {
+	var seenOfficial string
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch r.URL.Path {
+		case "/api/v1/courses":
+			// 0 = Mario Circuit 150cc, 64 = Mario Circuit 200cc
+			fmt.Fprint(w, `{"items":[{"course":0,"ranked":3,"ghosts":1},{"course":64,"ranked":2,"ghosts":1}]}`)
+		case "/api/v1/courses/0/ghosts":
+			fmt.Fprint(w, `{"total":1,"items":[{"id":10,"owner":"1","name":"Slow","size":100,"time":"1:50.000","updated":"2026-10-30T12:00:00Z"}]}`)
+		case "/api/v1/courses/64/ghosts":
+			fmt.Fprint(w, `{"total":1,"items":[{"id":20,"owner":"2","name":"Fast","size":100,"time":"1:10.000","updated":"2026-10-30T12:00:00Z"}]}`)
+		case "/api/v1/tournaments":
+			seenOfficial = r.URL.Query().Get("official")
+			fmt.Fprint(w, `{"total":25,"offset":0,"limit":20,"items":[{"id":1,"name":"OffCup","official":true,"participants":5,"season":1}]}`)
+		default:
+			http.NotFound(w, r)
+		}
+	}))
+	defer srv.Close()
+
+	s, err := New(Config{MK8DURL: srv.URL, MK7URL: srv.URL, OpenPakURL: "https://openpak.org"})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	// MK8D game home ?cc=200 filters course chips to 200cc while keeping total ghost stat = 2.
+	gh := do(s, "GET", "/mk8d?cc=200", nil).Body.String()
+	if !strings.Contains(gh, "Mario Circuit · 200cc") || strings.Contains(gh, "Mario Circuit · 150cc") ||
+		!strings.Contains(gh, "<b>2</b><span>ghosts</span>") {
+		t.Errorf("mk8d ?cc=200 mismatch: %s", gh)
+	}
+	// MK8D ghosts ?cc=150 shows only 150cc group.
+	g150 := do(s, "GET", "/mk8d/ghosts?cc=150", nil).Body.String()
+	if !strings.Contains(g150, "Slow") || strings.Contains(g150, "Fast") {
+		t.Errorf("mk8d/ghosts ?cc=150 mismatch: %s", g150)
+	}
+
+	// MK8D tournaments ?official=true forwards parameter and preserves it in pager.
+	tw := do(s, "GET", "/mk8d/tournaments?official=true", nil).Body.String()
+	if seenOfficial != "true" || !strings.Contains(tw, `href="/mk8d/tournaments?official=true&amp;page=2"`) ||
+		!strings.Contains(tw, `href="/mk8d/tournaments?official=true" aria-current="page">Official only</a>`) {
+		t.Errorf("official filter mismatch (seen=%q): %s", seenOfficial, tw)
+	}
+	// MK7 does not render official filter bar.
+	t7 := do(s, "GET", "/mk7/tournaments", nil).Body.String()
+	if strings.Contains(t7, "Official only") {
+		t.Errorf("mk7 should not render official filter: %s", t7)
+	}
+}
+
+func TestAPIClientCacheEvictionAndCoalescing(t *testing.T) {
+	var hits atomic.Int32
+	started := make(chan struct{})
+	release := make(chan struct{})
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		n := hits.Add(1)
+		if n == 1 && r.URL.Path == "/slow" {
+			close(started)
+			<-release
+		}
+		_, _ = w.Write([]byte(`{"ok":true}`))
+	}))
+	defer srv.Close()
+
+	c := newAPIClient(srv.URL, "", "")
+	c.ttl = time.Minute
+
+	// Seed 513 expired entries plus 1 fresh entry; storing a new entry evicts only expired ones.
+	old := time.Now().Add(-2 * time.Minute)
+	for i := 0; i < 513; i++ {
+		c.cache[fmt.Sprintf("/old-%d", i)] = cached{at: old, body: []byte("x")}
+	}
+	c.cache["/fresh"] = cached{at: time.Now(), body: []byte("keep")}
+	if _, err := c.raw(context.Background(), "/new"); err != nil {
+		t.Fatal(err)
+	}
+	c.mu.Lock()
+	_, hasFresh := c.cache["/fresh"]
+	_, hasOld := c.cache["/old-0"]
+	c.mu.Unlock()
+	if !hasFresh || hasOld {
+		t.Fatalf("eviction failed: hasFresh=%v hasOld=%v", hasFresh, hasOld)
+	}
+
+	// Concurrent misses coalesce into one upstream request; canceled waiter returns promptly.
+	hits.Store(0)
+	var wg sync.WaitGroup
+	for range 3 {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			b, err := c.raw(context.Background(), "/slow")
+			if err != nil || string(b) != `{"ok":true}` {
+				t.Errorf("waiter got %q %v", b, err)
+			}
+		}()
+	}
+	<-started
+	cancelCtx, cancel := context.WithCancel(context.Background())
+	cancel()
+	if _, err := c.raw(cancelCtx, "/slow"); err == nil {
+		t.Error("expected context cancellation error")
+	}
+	// Also test cancellation while already blocked on inflight call.
+	wctx, wcancel := context.WithTimeout(context.Background(), 20*time.Millisecond)
+	defer wcancel()
+	if _, err := c.raw(wctx, "/slow"); err == nil {
+		t.Error("expected timeout error for blocked waiter")
+	}
+	close(release)
+	wg.Wait()
+	if got := hits.Load(); got != 1 {
+		t.Errorf("upstream hits = %d, want 1", got)
 	}
 }
