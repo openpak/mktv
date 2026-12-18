@@ -845,11 +845,11 @@ func TestSEOHeadNoInlineStyleAndLoginNextQuery(t *testing.T) {
 
 func TestTournamentLeaderboardPaginationAndRuleBadges(t *testing.T) {
 	badges := (Tournament{Attributes: []int64{1, 3, 1, 1, 1, 1, 1}}).RuleBadges("mk8d")
-	if !slices.Equal(badges, []string{"150cc Grand Prix", "No Teams", "All Vehicles"}) {
+	if !slices.Equal(badges, []string{"150cc Grand Prix", "No Teams", "All Vehicles", "No Smart Steering"}) {
 		t.Fatalf("mk8d solo badges = %v", badges)
 	}
-	teamBadges := (Tournament{Attributes: []int64{1, 9, 2, 2, 9}}).RuleBadges("mk8d")
-	if !slices.Equal(teamBadges, []string{"Team Game"}) {
+	teamBadges := (Tournament{Attributes: []int64{1, 9, 2, 2, 9, 2}}).RuleBadges("mk8d")
+	if !slices.Equal(teamBadges, []string{"Team Game", "Smart Steering OK"}) {
 		t.Fatalf("mk8d team badges = %v", teamBadges)
 	}
 	if got := (Tournament{Attributes: []int64{1, 3, 3, 1, 1, 1}}).RuleBadges("mk7"); got != nil {
@@ -1162,10 +1162,10 @@ func TestMK8RuleBadgesAndLabels(t *testing.T) {
 			want:  nil,
 		},
 		{
-			name:  "mk8d unchanged",
+			name:  "mk8d default with smart steering",
 			slug:  "mk8d",
 			attrs: []int64{1, 3, 1, 1, 1, 1, 1, 1, 3, 1, 1},
-			want:  []string{"150cc Grand Prix", "No Teams", "All Vehicles"},
+			want:  []string{"150cc Grand Prix", "No Teams", "All Vehicles", "No Smart Steering"},
 		},
 		{
 			name:  "mkw returns nil",

@@ -237,6 +237,8 @@ func (t Tournament) RepeatLabel() string {
 // count; 12 is kept for legacy cups that store the literal race count.
 func (t Tournament) GamesetLabel() string {
 	switch t.GamesetNum {
+	case 2:
+		return "4 races"
 	case 5, 12:
 		return "12 races"
 	default:
@@ -332,6 +334,14 @@ func (t Tournament) RuleBadges(slug string) []string {
 		}
 		if len(a) > 4 && a[4] == 1 {
 			out = append(out, "All Vehicles")
+		}
+		if len(a) > 5 {
+			switch a[5] {
+			case 1:
+				out = append(out, "No Smart Steering")
+			case 2:
+				out = append(out, "Smart Steering OK")
+			}
 		}
 	}
 	return out
