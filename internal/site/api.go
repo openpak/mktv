@@ -7,8 +7,11 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"mime"
 	"net/http"
 	"net/url"
+	"path"
+	"regexp"
 	"strings"
 	"sync"
 	"time"
@@ -19,6 +22,7 @@ import (
 type Object struct {
 	ID        uint64   `json:"id"`
 	Owner     string   `json:"owner"`
+	OwnerName string   `json:"owner_name,omitempty"`
 	Name      string   `json:"name"`
 	Size      int64    `json:"size"`
 	DataType  int      `json:"data_type"`
@@ -56,6 +60,7 @@ type Course struct {
 }
 
 type PlayerRank struct {
+	Player string `json:"player,omitempty"`
 	Course int    `json:"course"`
 	Rank   int    `json:"rank"`
 	Of     int    `json:"of"`
@@ -65,36 +70,39 @@ type PlayerRank struct {
 type Score struct {
 	Rank    int       `json:"rank"`
 	Player  string    `json:"player"`
+	Name    string    `json:"name,omitempty"`
 	Score   int64     `json:"score"`
 	Team    int       `json:"team"`
 	Updated time.Time `json:"updated"`
 }
 
 type Tournament struct {
-	ID           uint32     `json:"id"`
-	Owner        string     `json:"owner"`
-	Name         string     `json:"name"`
-	Description  string     `json:"description"`
-	Code         string     `json:"community_code"`
-	Official     bool       `json:"official,omitempty"`
-	RepeatType   int        `json:"repeat_type,omitempty"`
-	GamesetNum   int        `json:"gameset_num,omitempty"`
-	IconType     int        `json:"icon_type,omitempty"`
-	BattleTime   int        `json:"battle_time,omitempty"`
-	RedTeam      string     `json:"red_team,omitempty"`
-	BlueTeam     string     `json:"blue_team,omitempty"`
-	StartDaytime int        `json:"start_daytime,omitempty"`
-	StartTime    int        `json:"start_time,omitempty"`
-	EndDaytime   int        `json:"end_daytime,omitempty"`
-	EndTime      int        `json:"end_time,omitempty"`
-	Attributes   []int64    `json:"attributes,omitempty"`
-	TeamScores   []int64    `json:"team_scores,omitempty"`
-	Start        *time.Time `json:"start"`
-	End          *time.Time `json:"end"`
-	Participants int64      `json:"participants"`
-	Season       int64      `json:"season"`
-	Created      time.Time  `json:"created"`
-	Scores       []Score    `json:"scores"`
+	ID            uint32     `json:"id"`
+	Owner         string     `json:"owner"`
+	OwnerName     string     `json:"owner_name,omitempty"`
+	Name          string     `json:"name"`
+	Description   string     `json:"description"`
+	Code          string     `json:"community_code"`
+	Official      bool       `json:"official,omitempty"`
+	RepeatType    int        `json:"repeat_type,omitempty"`
+	GamesetNum    int        `json:"gameset_num,omitempty"`
+	IconType      int        `json:"icon_type,omitempty"`
+	BattleTime    int        `json:"battle_time,omitempty"`
+	RedTeam       string     `json:"red_team,omitempty"`
+	BlueTeam      string     `json:"blue_team,omitempty"`
+	StartDaytime  int        `json:"start_daytime,omitempty"`
+	StartTime     int        `json:"start_time,omitempty"`
+	EndDaytime    int        `json:"end_daytime,omitempty"`
+	EndTime       int        `json:"end_time,omitempty"`
+	Attributes    []int64    `json:"attributes,omitempty"`
+	TeamScores    []int64    `json:"team_scores,omitempty"`
+	Start         *time.Time `json:"start"`
+	End           *time.Time `json:"end"`
+	Participants  int64      `json:"participants"`
+	Season        int64      `json:"season"`
+	CurrentSeason int64      `json:"current_season,omitempty"`
+	Created       time.Time  `json:"created"`
+	Scores        []Score    `json:"scores"`
 }
 
 // FormattedCode returns a 12-digit ASCII community code grouped as XXXX-XXXX-XXXX,
@@ -356,16 +364,32 @@ func (c *apiClient) media(ctx context.Context, id uint64, w http.ResponseWriter)
 		return fmt.Errorf("api media: %s", resp.Status)
 	}
 	ct := resp.Header.Get("Content-Type")
+	w.Header().Set("Cache-Control", "public, max-age=3600")
 	if strings.HasPrefix(ct, "image/png") || strings.HasPrefix(ct, "image/jpeg") {
 		w.Header().Set("Content-Type", ct)
-		w.Header().Set("Cache-Control", "public, max-age=3600")
 	} else {
 		w.Header().Set("Content-Type", "application/octet-stream")
-		w.Header().Set("Content-Disposition", fmt.Sprintf(`attachment; filename="ghost-%d.bin"`, id))
+		w.Header().Set("Content-Disposition", fmt.Sprintf(`attachment; filename="%s"`, attachmentFilename(resp.Header.Get("Content-Disposition"), id)))
 	}
 	if v := resp.Header.Get("Content-Length"); v != "" {
 		w.Header().Set("Content-Length", v)
 	}
 	_, err = io.Copy(w, resp.Body)
 	return err
+}
+
+var safeFilename = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$`)
+
+func attachmentFilename(cd string, id uint64) string {
+	if cd != "" {
+		if _, params, err := mime.ParseMediaType(cd); err == nil {
+			if raw := params["filename"]; raw != "" {
+				base := path.Base(strings.ReplaceAll(raw, `\`, `/`))
+				if safeFilename.MatchString(base) {
+					return base
+				}
+			}
+		}
+	}
+	return fmt.Sprintf("ghost-%d.bin", id)
 }

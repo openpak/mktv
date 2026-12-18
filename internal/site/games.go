@@ -1,6 +1,9 @@
 package site
 
-import "strconv"
+import (
+	"fmt"
+	"strconv"
+)
 
 // Game is one Mario Kart title the site can show. A game is offered only when its read API
 // address is configured.
@@ -33,12 +36,12 @@ type gameDef struct {
 // the disc, 16 from the two DLC packs), Mario Kart 8 Deluxe has 96 (48 on the disc, 48 from the
 // Booster Course Pass), Mario Kart 7 has 32 (8 cups of 4) and Mario Kart Wii has 32 (8 cups of 4).
 //
-// Names: only Mario Kart Wii has a documented id to course mapping in this workspace: the
-// leaderboard course ids of wfc-common (platforms/wii-ds/infra/wfc-common/common/mario_kart_wii.go,
-// 0x00 Mario Circuit to 0x1F GBA Shy Guy Beach), which the Wii's own ranking uses. For Mario Kart 8,
-// 8 Deluxe and 7 the number the game uses as the ranking category has no mapping in NintendoClients
-// or in any capture we hold, so those pages say "Course N" until a console upload confirms it
-// (docs/gaps.md). MKTV_COURSES_FILE and MKTV_<GAME>_COURSES_FILE can name them once it is known.
+// Names: Mario Kart 8 (48 tracks) and Mario Kart 8 Deluxe (96 tracks, with separate 150cc and
+// 200cc boards per track) come from the NintendoClients category tables in tracks.go. Mario Kart
+// Wii uses wfc-common's leaderboard course ids (platforms/wii-ds/infra/wfc-common/common/mario_kart_wii.go,
+// 0x00 Mario Circuit to 0x1F GBA Shy Guy Beach). Mario Kart 7 uses internal track order pending
+// confirmation from a console ranking (docs/gaps.md). Unknown ids stay "Course N".
+// MKTV_COURSES_FILE and MKTV_<GAME>_COURSES_FILE override any entry.
 var mkwCourses = []string{
 	"Mario Circuit", "Moo Moo Meadows", "Mushroom Gorge", "Grumble Volcano", "Toad's Factory", "Coconut Mall",
 	"DK Summit", "Wario's Gold Mine", "Luigi Circuit", "Daisy Circuit", "Moonview Highway", "Maple Treeway",
@@ -95,6 +98,17 @@ func (g *Game) CourseName(n int) string {
 		return g.Names[n]
 	}
 	return "Course " + strconv.Itoa(n)
+}
+
+// TournamentTitle returns the tournament name, or a numbered fallback when empty.
+func (g *Game) TournamentTitle(t Tournament) string {
+	if t.Name != "" {
+		return t.Name
+	}
+	if g != nil && g.Slug == "mk7" {
+		return fmt.Sprintf("Community %d", t.ID)
+	}
+	return fmt.Sprintf("Tournament %d", t.ID)
 }
 
 // Identity is the visitor's player id for this game, "" when the account has none linked.

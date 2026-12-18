@@ -20,10 +20,10 @@ Paths below are relative to the game's prefix (`/api/v1` or `/api/mkw/v1`).
 | `GET /courses/{n}/ghosts?owner&limit&offset` | ghost objects for a course (list and course page) | all |
 | `GET /objects/{id}/body` | the ghost's bytes (thumbnails for highlights); the site always serves non-images as an attachment | all |
 | `GET /players/{pid}/rankings` | `{course, rank, of, time}` per course, for "Your results" and the standing on a course page. `pid` is the Wii U PID (Mario Kart 8), the 3DS PID (7; the Wii U PID unless the account has its own), the decimal Switch id (8 Deluxe) or the Wii console user id (Wii) | all |
-| `GET /tournaments?limit&offset`, `GET /tournaments/{id}?season=` | tournaments (Mario Kart 7: communities; optional `?official=true` on updated servers) and one season's top 100. Extended fields: `official`, `repeat_type`, `gameset_num`, `icon_type`, `battle_time`, `red_team`, `blue_team`, `start_daytime`, `start_time`, `end_daytime`, `end_time`, `team_scores` | Mario Kart 8, 8 Deluxe, 7 |
+| `GET /tournaments?limit&offset`, `GET /tournaments/{id}?season=` | tournaments (Mario Kart 7: communities; optional `?official=true` for Weekend Cups on Mario Kart 8 and 8 Deluxe) and one season's top 100. Extended fields: `official`, `owner_name`, `current_season`, `repeat_type`, `gameset_num`, `icon_type`, `battle_time`, `red_team`, `blue_team`, `start_daytime`, `start_time`, `end_daytime`, `end_time`, `team_scores` (and optional `name` on each score row) | Mario Kart 8, 8 Deluxe, 7 |
 | `GET /mktv?owner=`, `GET /objects/{id}` | Mario Kart TV highlights and one object | Mario Kart 8 only |
 
-An object is `{id, owner, name, size, data_type, slot, tags, meta_size, meta_hex, thumbnail, rating, youtube_id, created, updated}` plus optional ghost fields `{course, time_ms, time, name}`; the site uses `id`, `owner`, `name`, `size`, `time`, `updated` for ghosts.
+An object is `{id, owner, owner_name?, name, size, data_type, slot, tags, meta_size, meta_hex, thumbnail, rating, youtube_id, created, updated}` plus optional ghost fields `{course, time_ms, time, name}`; the site uses `id`, `owner`, `name`, `size`, `time`, `updated` for ghosts.
 
 ## Mario Kart 8: what is a fact and what is inferred
 
@@ -38,7 +38,7 @@ Inferred, because no retail console has uploaded to this server yet (the product
 Course ids per game, FACTS versus inferred:
 
 - **Mario Kart Wii**: `course` is wfc-common's leaderboard course id, 0 to 31 (`platforms/wii-ds/infra/wfc-common/common/mario_kart_wii.go`, 0x00 Mario Circuit to 0x1F GBA Shy Guy Beach). Fact; named on the site. `player` is a profile ID. Use `/users/{userid}/rankings` with `wfc_user_id` to resolve the linked profiles.
-- **Mario Kart 8 Deluxe**: `course` is the Ranking category; its mapping to a course is not confirmed. Deluxe uses separate 150cc and 200cc boards. `player` is the Switch principal id as a decimal string (the 16-hex network service account id read as a number), which is `switch_pid`.
+- **Mario Kart 8 Deluxe**: `course` is the Ranking category; all 96 tracks are mapped from the NintendoClients table, with separate 150cc and 200cc boards per track (192 boards total, plus `65535` for unassigned legacy ghosts). `player` is the Switch principal id as a decimal string (the 16-hex network service account id read as a number), which is `switch_pid`.
 - **Mario Kart 7**: `course` is the number the game uses as the ranking category (NintendoClients: Ranking and DataStore protocols); the mapping to a course is not confirmed. Communities (NintendoClients: Mario Kart 7 communities) fill the tournaments endpoints.
 
 ### Deluxe rolling upgrades

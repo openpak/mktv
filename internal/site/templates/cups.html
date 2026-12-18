@@ -8,7 +8,7 @@
 {{if .Data.Cups}}
 <ul class="card rows cups-list">
 {{range .Data.Cups}}<li>
-  <a class="name" href="{{.Game.Base}}/tournaments/{{.Tournament.ID}}">{{.Tournament.Name}}</a>
+  <a class="name" href="{{.Game.Base}}/tournaments/{{.Tournament.ID}}">{{.Game.TournamentTitle .Tournament}}</a>
   <span class="badges">
     <span class="badge">{{.Game.Name}}</span>
     {{if .Status}}<span class="badge {{.Tournament.StatusClass}}">{{.Status}}</span>{{end}}

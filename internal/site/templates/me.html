@@ -7,9 +7,10 @@
 {{else if .Down}}{{template "empty" (print .Game.Name " is not answering right now. Try again in a minute.")}}
 {{else}}
 {{if .Ranks}}
+{{$showPlayer := false}}{{if eq $g.Slug "mkw"}}{{range .Ranks}}{{if .Player}}{{$showPlayer = true}}{{end}}{{end}}{{end}}
 <div class="table-wrap card"><table>
-<thead><tr><th scope="col">Course</th><th scope="col" class="num">Time</th><th scope="col" class="num">Rank</th></tr></thead>
-<tbody>{{range .Ranks}}<tr><td><a href="{{$g.Base}}/courses/{{.Course}}">{{course $g .Course}}</a></td><td class="num"><b>{{.Time}}</b></td><td class="num">{{.Rank}} of {{.Of}}</td></tr>{{end}}</tbody>
+<thead><tr><th scope="col">Course</th>{{if $showPlayer}}<th scope="col">Player</th>{{end}}<th scope="col" class="num">Time</th><th scope="col" class="num">Rank</th></tr></thead>
+<tbody>{{range .Ranks}}<tr><td><a href="{{$g.Base}}/courses/{{.Course}}">{{course $g .Course}}</a></td>{{if $showPlayer}}<td>{{if .Player}}Player {{.Player}}{{end}}</td>{{end}}<td class="num"><b>{{.Time}}</b></td><td class="num">{{.Rank}} of {{.Of}}</td></tr>{{end}}</tbody>
 </table></div>
 {{else}}{{template "empty" "You have no time trial on the server yet."}}{{end}}
 {{if .Game.Highlights}}

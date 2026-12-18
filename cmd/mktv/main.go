@@ -1,4 +1,4 @@
-// Command mktv serves kart.openpak.org, OpenPak's OpenKart site for Mario Kart 8 (Wii U).
+// Command mktv serves kart.openpak.org, OpenPak's OpenKart site for Mario Kart 8, 8 Deluxe, 7 and Wii.
 package main
 
 import (

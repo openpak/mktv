@@ -9,6 +9,9 @@
 <meta name="theme-color" content="#f5f7f9" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#0b1c29" media="(prefers-color-scheme: dark)">
 <meta name="description" content="{{.Desc}}">
+{{if .Canonical}}<link rel="canonical" href="{{.Canonical}}">
+<meta property="og:url" content="{{.Canonical}}">
+{{end}}<meta name="twitter:card" content="summary">
 <meta property="og:site_name" content="OpenKart">
 <meta property="og:type" content="website">
 <meta property="og:title" content="{{.Title}} · OpenKart">
@@ -35,7 +38,7 @@
         <a class="btn ghost" href="/auth/logout">Sign out</a>
         <a class="avatar-btn" href="/me" aria-label="Your results" title="{{.Player.Display}}">{{.Player.Initial}}</a>
       {{else}}
-        <a class="btn ghost" href="/auth/login?next={{.Path}}">Sign in</a>
+        <a class="btn ghost" href="/auth/login?next={{.Next}}">Sign in</a>
       {{end}}
     </div>{{end}}
   </div>
@@ -57,7 +60,7 @@
   <div class="wrap">
     <div>
       <a href="/" class="brand"><img src="/static/openkart.svg?v={{.Asset}}" alt="" width="28" height="28">OpenKart</a>
-      <p class="muted" style="max-width:24rem;font-size:.9rem;margin-top:.75rem">An open network for the consoles you already own. OpenKart is OpenPak's own site for Mario Kart 8, 8 Deluxe, 7 and Wii: rankings, ghosts and tournaments.</p>
+      <p class="muted foot-blurb">An open network for the consoles you already own. OpenKart is OpenPak's own site for Mario Kart 8, 8 Deluxe, 7 and Wii: rankings, ghosts and tournaments.</p>
     </div>
     <nav aria-labelledby="foot-net"><h2 id="foot-net">OpenPak</h2><ul>
       <li><a href="{{.OpenPak}}/">Home</a></li>
@@ -91,7 +94,7 @@
 
 {{define "tile"}}<li><a class="tile sel" href="/highlights/{{.ID}}">
   {{if .Thumbnail}}<img src="/media/{{.Thumbnail}}" alt="" loading="lazy" width="320" height="180">{{else}}<span class="nothumb" aria-hidden="true">TV</span>{{end}}
-  <span class="cap"><b>{{if .Name}}{{.Name}}{{else}}Highlight {{.ID}}{{end}}</b><span>Player {{.Owner}} · {{ago .Created}}</span></span>
+  <span class="cap"><b>{{if .Name}}{{.Name}}{{else}}Highlight {{.ID}}{{end}}</b><span>{{if .OwnerName}}{{.OwnerName}}{{else}}Player {{.Owner}}{{end}} · {{ago .Created}}</span></span>
 </a></li>{{end}}
 
 {{/* One empty state for every list on every page. */}}
@@ -100,5 +103,5 @@
 {{define "unlinked"}}<p class="card empty-card">This OpenPak account has no {{.Game.Console}} linked, so there are no {{.Game.Name}} results to show. <a href="{{.OpenPak}}/account">Link your {{.Game.Console}} on openpak.org</a>, then sign in here again.</p>{{end}}
 
 {{define "pager"}}{{if gt .Pages 1}}<nav class="pager" aria-label="Pages">
-  {{if .Prev}}<a class="btn" href="{{.Prev}}">Newer</a>{{end}}<span>Page {{.Page}} of {{.Pages}}</span>{{if .Next}}<a class="btn" href="{{.Next}}">Older</a>{{end}}
+  {{if .Prev}}<a class="btn" href="{{.Prev}}">Previous</a>{{end}}<span>Page {{.Page}} of {{.Pages}}</span>{{if .Next}}<a class="btn" href="{{.Next}}">Next</a>{{end}}
 </nav>{{end}}{{end}}

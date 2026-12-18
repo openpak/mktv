@@ -106,6 +106,83 @@ func TestReadiness(t *testing.T) {
 	}
 }
 
+func TestReadinessEmptyPublicRanksFallback(t *testing.T) {
+	for _, tc := range []struct {
+		name     string
+		gameCode int
+		gameBody string
+		want     int
+	}{
+		{"fallback populated", 200, `{"total":1,"items":[{"rank":1,"player":"1","time":"1:20.000"}]}`, 200},
+		{"fallback empty", 200, `{"total":0,"items":[]}`, 503},
+		{"fallback error", 500, `{"error":"boom"}`, 503},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				switch r.URL.Path {
+				case "/api/v1/courses":
+					fmt.Fprint(w, `{"items":[{"course":188,"ranked":1,"ghosts":0}]}`)
+				case "/api/v1/tournaments":
+					fmt.Fprint(w, `{"items":[]}`)
+				case "/api/v1/rankings/mario-kart-8-deluxe/188":
+					fmt.Fprint(w, `{"total":0,"rows":[]}`)
+				case "/api/v1/courses/188/rankings":
+					w.WriteHeader(tc.gameCode)
+					fmt.Fprint(w, tc.gameBody)
+				default:
+					http.NotFound(w, r)
+				}
+			}))
+			defer srv.Close()
+			s, err := New(Config{MK8DURL: srv.URL, OpenPakURL: srv.URL})
+			if err != nil {
+				t.Fatal(err)
+			}
+			if w := do(s, "GET", "/readyz", nil); w.Code != tc.want {
+				t.Fatalf("got %d, want %d (%s)", w.Code, tc.want, w.Body.String())
+			}
+		})
+	}
+}
+
+func TestCourseViewEmptyPublicRanksFallback(t *testing.T) {
+	for _, tc := range []struct {
+		name     string
+		gameCode int
+		gameBody string
+		wantText string
+	}{
+		{"uses game api", 200, `{"total":1,"items":[{"rank":1,"player":"42","time":"1:11.111"}]}`, "1:11.111"},
+		{"keeps empty on 500", 500, `{"error":"down"}`, "Nobody has set a time here yet."},
+		{"keeps empty on 501", 501, `{"error":"unsupported"}`, "Nobody has set a time here yet."},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				switch r.URL.Path {
+				case "/api/v1/rankings/mario-kart-8/4":
+					fmt.Fprint(w, `{"total":0,"rows":[]}`)
+				case "/api/v1/courses/4/rankings":
+					w.WriteHeader(tc.gameCode)
+					fmt.Fprint(w, tc.gameBody)
+				case "/api/v1/courses/4/ghosts":
+					fmt.Fprint(w, `{"total":0,"items":[]}`)
+				default:
+					http.NotFound(w, r)
+				}
+			}))
+			defer srv.Close()
+			s, err := New(Config{APIURL: srv.URL, OpenPakURL: srv.URL})
+			if err != nil {
+				t.Fatal(err)
+			}
+			w := do(s, "GET", "/courses/4", nil)
+			if w.Code != 200 || !strings.Contains(w.Body.String(), tc.wantText) {
+				t.Fatalf("got %d, want %q in %s", w.Code, tc.wantText, w.Body.String())
+			}
+		})
+	}
+}
+
 func TestLegacyDeluxeSlots(t *testing.T) {
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {

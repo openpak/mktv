@@ -5,25 +5,25 @@
     {{if .Data.Official}}<span class="badge official">Official Cup</span>{{end}}
     {{if .Data.Status}}<span class="badge {{.Data.StatusClass}}">{{.Data.Status}}</span>{{end}}
   </p>{{end}}
-  <h1>{{.Data.Name}}</h1>
+  <h1>{{.Title}}</h1>
   {{if .Data.Description}}<p>{{.Data.Description}}</p>{{end}}
 </div>
 <dl class="card facts">
   {{if .Data.Code}}<dt>Community code</dt><dd><code>{{.Data.FormattedCode}}</code></dd>{{end}}
-  <dt>Host</dt><dd>{{if .Data.Official}}OpenPak{{else}}{{who .Player .Game .Data.Owner ""}}{{end}}</dd>
+  <dt>Host</dt><dd>{{if .Data.Official}}OpenPak{{else}}{{who .Player .Game .Data.Owner .Data.OwnerName}}{{end}}</dd>
   <dt>Players</dt><dd>{{.Data.Participants}}</dd>
   {{if or .Data.RepeatLabel .Data.GamesetLabel}}<dt>Schedule</dt><dd>{{if .Data.RepeatLabel}}{{.Data.RepeatLabel}}{{with .Data.GamesetLabel}} · {{.}}{{end}}{{else}}{{.Data.GamesetLabel}}{{end}}</dd>{{end}}
   {{if .Data.HasTeams}}<dt>Teams</dt><dd>{{.Data.RedLabel}} ({{.Data.RedScore}}) vs {{.Data.BlueLabel}} ({{.Data.BlueScore}})</dd>{{end}}
   {{with .Data.Start}}<dt>Starts</dt><dd>{{datetime .}}</dd>{{end}}
   {{with .Data.End}}<dt>Ends</dt><dd>{{datetime .}}</dd>{{end}}
-  {{if ne .Game.Slug "mk7"}}<dt>Season</dt><dd>{{.Data.Season}}{{if gt .Data.Season 1}} · <a href="{{.Game.Base}}/tournaments/{{.Data.ID}}?season={{add .Data.Season -1}}">previous</a>{{end}}{{if gt .Data.RequestedSeason 0}} · <a href="{{.Game.Base}}/tournaments/{{.Data.ID}}">current</a>{{end}}</dd>
+  {{if ne .Game.Slug "mk7"}}<dt>Season</dt><dd>{{.Data.Season}}{{if gt .Data.Season 1}} · <a href="{{.Game.Base}}/tournaments/{{.Data.ID}}?season={{add .Data.Season -1}}">previous</a>{{end}}{{if gt .Data.CurrentSeason .Data.Season}} · <a href="{{.Game.Base}}/tournaments/{{.Data.ID}}?season={{add .Data.Season 1}}">next</a>{{end}}{{if gt .Data.RequestedSeason 0}} · <a href="{{.Game.Base}}/tournaments/{{.Data.ID}}">current</a>{{end}}</dd>
 {{end}}</dl>
 {{if ne .Game.Slug "mk7"}}
 <h2>Leaderboard</h2>
 {{if .Data.Scores}}
 <div class="table-wrap card"><table>
 <thead><tr><th scope="col">#</th><th scope="col">Player</th>{{if .Data.HasTeams}}<th scope="col">Team</th>{{end}}<th scope="col" class="num">Score</th><th scope="col">Updated</th></tr></thead>
-<tbody>{{range .Data.Scores}}<tr{{if mine $.Player $.Game .Player}} class="me"{{end}}><td>{{.Rank}}</td><td>{{who $.Player $.Game .Player ""}}</td>{{if $.Data.HasTeams}}<td>{{$.Data.TeamLabel .Team}}</td>{{end}}<td class="num"><b>{{.Score}}</b></td><td class="muted">{{ago .Updated}}</td></tr>{{end}}</tbody>
+<tbody>{{range .Data.Scores}}<tr{{if mine $.Player $.Game .Player}} class="me"{{end}}><td>{{.Rank}}</td><td>{{who $.Player $.Game .Player .Name}}</td>{{if $.Data.HasTeams}}<td>{{$.Data.TeamLabel .Team}}</td>{{end}}<td class="num"><b>{{.Score}}</b></td><td class="muted">{{ago .Updated}}</td></tr>{{end}}</tbody>
 </table></div>
 {{else}}{{template "empty" "No scores in this season yet."}}{{end}}
 {{end}}{{template "foot" .}}{{end}}

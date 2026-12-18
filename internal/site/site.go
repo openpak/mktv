@@ -140,26 +140,31 @@ func (s *Site) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 
 // view is what every template receives.
 type view struct {
-	Title    string
-	Path     string
-	Asset    string
-	OpenPak  string
-	Contact  string
-	SignIn   bool // sign-in is configured
-	Player   *Player
-	Game     *Game   // the game this page is about; nil on site-wide pages
-	Games    []*Game // every offered game, for the switcher
-	Desc     string
-	Err      string
-	Flash    string
-	Data     any
-	NotFound bool
+	Title     string
+	Path      string
+	Next      string
+	Canonical string
+	Asset     string
+	OpenPak   string
+	Contact   string
+	SignIn    bool // sign-in is configured
+	Player    *Player
+	Game      *Game   // the game this page is about; nil on site-wide pages
+	Games     []*Game // every offered game, for the switcher
+	Desc      string
+	Err       string
+	Flash     string
+	Data      any
+	NotFound  bool
 }
 
 func (s *Site) render(w http.ResponseWriter, r *http.Request, g *Game, status int, name, title string, data any) {
-	v := view{Game: g, Games: s.games, Title: title, Path: r.URL.Path, Asset: s.asset, OpenPak: s.cfg.OpenPakURL, Contact: s.cfg.ContactEmail,
+	v := view{Game: g, Games: s.games, Title: title, Path: r.URL.Path, Next: r.URL.RequestURI(), Asset: s.asset, OpenPak: s.cfg.OpenPakURL, Contact: s.cfg.ContactEmail,
 		SignIn: s.signInOn(), Data: data}
-	v.Desc = s.describe(g)
+	if s.cfg.PublicURL != "" {
+		v.Canonical = strings.TrimRight(s.cfg.PublicURL, "/") + r.URL.Path
+	}
+	v.Desc = s.describe(g, name, title, data)
 	if p, ok := s.player(r); ok {
 		if g != nil && g.Slug == "mkw" && p.WFCUserID != "" && (name == "course" || name == "ghosts") {
 			if result, err := g.results(r.Context(), p.WFCUserID); err == nil {
@@ -195,10 +200,28 @@ func (s *Site) fail(w http.ResponseWriter, r *http.Request, g *Game, err error) 
 	s.render(w, r, g, http.StatusServiceUnavailable, "error", "Temporarily unavailable", name+" is not answering right now. Try again in a minute.")
 }
 
-// describe is the meta description: nominative, naming the games this site shows.
-func (s *Site) describe(g *Game) string {
+// describe is the meta description: nominative, naming the page and games this site shows.
+func (s *Site) describe(g *Game, name, title string, data any) string {
 	if g != nil {
+		switch name {
+		case "course":
+			return g.Name + " time-trial rankings and ghosts for " + title + " on OpenPak."
+		case "tournament":
+			if td, ok := data.(tournamentData); ok && td.Code != "" {
+				return title + " (code " + td.FormattedCode() + ") in " + g.Name + " on OpenKart."
+			}
+			return title + " in " + g.Name + " on OpenKart."
+		case "highlights":
+			return g.Name + " highlight reels on OpenKart."
+		case "ghosts":
+			return g.Name + " downloadable time-trial ghosts on OpenKart."
+		case "tournaments":
+			return g.Name + " " + lower(g.TournamentsLabel) + " on OpenKart."
+		}
 		return "OpenKart shows " + g.Name + " time-trial rankings and ghosts from OpenPak."
+	}
+	if name == "cups" {
+		return "Scheduled official Weekend Cups across Mario Kart 8 and Mario Kart 8 Deluxe on OpenKart."
 	}
 	return "OpenKart shows rankings, ghosts and tournaments for Mario Kart 8, 8 Deluxe, 7 and Wii from OpenPak."
 }

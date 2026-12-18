@@ -2,7 +2,7 @@
 <div class="page-head"><h1>{{.Game.TournamentsLabel}}</h1><p>{{if eq .Game.TournamentsLabel "Communities"}}Communities created in the game, newest first.{{else}}Official Weekend Cups and community tournaments, newest first.{{end}}</p></div>
 {{if .Data.Unsupported}}{{template "empty" "This feature is unavailable on this server."}}{{else if .Data.Items}}
 <ul class="card rows">{{range .Data.Items}}<li>
-  <a class="name" href="{{$.Game.Base}}/tournaments/{{.ID}}">{{.Name}}</a>
+  <a class="name" href="{{$.Game.Base}}/tournaments/{{.ID}}">{{$.Game.TournamentTitle .}}</a>
   {{if or .Official .Status}}<span class="badges">
     {{if .Official}}<span class="badge official">Official</span>{{end}}
     {{if .Status}}<span class="badge {{.StatusClass}}">{{.Status}}</span>{{end}}

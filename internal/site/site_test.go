@@ -653,3 +653,174 @@ func TestTournamentScheduleAndCupsSkipMK7(t *testing.T) {
 		t.Errorf("/cups unexpectedly flagged unreachable game")
 	}
 }
+
+func TestGhostsUnsupportedReturns200(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch r.URL.Path {
+		case "/api/v1/courses":
+			fmt.Fprint(w, `{"items":[{"course":4,"ranked":0,"ghosts":2}]}`)
+		case "/api/v1/courses/4/ghosts":
+			w.WriteHeader(http.StatusNotImplemented)
+		default:
+			http.NotFound(w, r)
+		}
+	}))
+	defer srv.Close()
+	s, err := New(Config{APIURL: srv.URL, OpenPakURL: srv.URL})
+	if err != nil {
+		t.Fatal(err)
+	}
+	w := do(s, "GET", "/ghosts", nil)
+	if w.Code != 200 || !strings.Contains(w.Body.String(), "This feature is unavailable on this server.") {
+		t.Fatalf("/ghosts: %d %s", w.Code, w.Body.String())
+	}
+}
+
+func TestAttachmentFilenameAndCacheControl(t *testing.T) {
+	for in, want := range map[string]string{
+		`attachment; filename="luigi_circuit.rkg"`:                "luigi_circuit.rkg",
+		`attachment; filename="../../etc/passwd.rkg"`:             "passwd.rkg",
+		`attachment; filename="..\\..\\evil.rkg"`:                 "evil.rkg",
+		`attachment; filename=".hidden"`:                          "ghost-9.bin",
+		`attachment; filename="bad name.rkg"`:                     "ghost-9.bin",
+		`attachment; filename="a;b.rkg"`:                          "ghost-9.bin",
+		`not a valid header`:                                      "ghost-9.bin",
+		"":                                                        "ghost-9.bin",
+		`attachment; filename="` + strings.Repeat("a", 130) + `"`: "ghost-9.bin",
+	} {
+		if got := attachmentFilename(in, 9); got != want {
+			t.Errorf("attachmentFilename(%q) = %q, want %q", in, got, want)
+		}
+	}
+
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/octet-stream")
+		w.Header().Set("Content-Disposition", `attachment; filename="ghost_7.rkg"`)
+		_, _ = w.Write([]byte("RKGD"))
+	}))
+	defer srv.Close()
+	s, err := New(Config{MKWURL: srv.URL, OpenPakURL: srv.URL})
+	if err != nil {
+		t.Fatal(err)
+	}
+	w := do(s, "GET", "/mkw/media/7", nil)
+	if w.Code != 200 || w.Header().Get("Content-Disposition") != `attachment; filename="ghost_7.rkg"` ||
+		w.Header().Get("Cache-Control") != "public, max-age=3600" {
+		t.Fatalf("headers: %d %v", w.Code, w.Header())
+	}
+}
+
+func TestDisplayNamesSeasonsAndEmptyTournamentTitle(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch r.URL.Path {
+		case "/mk8/api/v1/mktv":
+			fmt.Fprint(w, `{"total":1,"items":[{"id":7,"owner":"10","owner_name":"Alice","name":"Drift","size":10,"created":"2026-10-30T12:00:00Z"}]}`)
+		case "/mk8/api/v1/objects/7":
+			fmt.Fprint(w, `{"id":7,"owner":"10","owner_name":"Alice","name":"Drift","size":10,"created":"2026-10-30T12:00:00Z"}`)
+		case "/mk8/api/v1/courses", "/mk7/api/v1/courses":
+			fmt.Fprint(w, `[]`)
+		case "/mk8/api/v1/tournaments":
+			fmt.Fprint(w, `{"total":3,"items":[
+				{"id":1,"name":"Ended Cup","official":true,"community_code":"111122223333","start":"2021-01-01T00:00:00Z","end":"2021-01-02T00:00:00Z","participants":1,"season":1},
+				{"id":2,"name":"Community","official":false,"participants":2,"season":1},
+				{"id":3,"name":"Live Cup","official":true,"start":"2020-01-01T00:00:00Z","end":"2099-01-01T00:00:00Z","participants":3,"season":1}
+			]}`)
+		case "/mk8/api/v1/tournaments/42":
+			fmt.Fprint(w, `{"id":42,"owner":"10","owner_name":"HostBob","name":"","participants":2,"season":2,"current_season":4,"scores":[{"rank":1,"player":"20","name":"RacerEve","score":99,"updated":"2026-12-01T00:00:00Z"}]}`)
+		case "/mk7/api/v1/tournaments/99":
+			fmt.Fprint(w, `{"id":99,"owner":"10","name":"","participants":1}`)
+		default:
+			http.NotFound(w, r)
+		}
+	}))
+	defer srv.Close()
+	s, err := New(Config{APIURL: srv.URL + "/mk8", MK7URL: srv.URL + "/mk7", PublicURL: "https://kart.openpak.org", OpenPakURL: "https://openpak.org"})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	hb := do(s, "GET", "/highlights", nil).Body.String()
+	if !strings.Contains(hb, "Alice") || strings.Contains(hb, "Player 10") {
+		t.Errorf("highlight tile owner_name: %s", hb)
+	}
+	hdb := do(s, "GET", "/highlights/7", nil).Body.String()
+	if !strings.Contains(hdb, "Alice") {
+		t.Errorf("highlight detail owner_name: %s", hdb)
+	}
+
+	tb := do(s, "GET", "/tournaments/42?season=2", nil).Body.String()
+	for _, want := range []string{"<h1>Tournament 42</h1>", "HostBob", "RacerEve", `href="/tournaments/42?season=1">previous</a>`, `href="/tournaments/42?season=3">next</a>`, `href="/tournaments/42">current</a>`} {
+		if !strings.Contains(tb, want) {
+			t.Errorf("tournament 42 missing %q in %s", want, tb)
+		}
+	}
+	c7 := do(s, "GET", "/mk7/tournaments/99", nil).Body.String()
+	if !strings.Contains(c7, "<h1>Community 99</h1>") {
+		t.Errorf("mk7 fallback title: %s", c7)
+	}
+
+	gh := do(s, "GET", "/mk8", nil).Body.String()
+	if !strings.Contains(gh, `class="badge official"`) || !strings.Contains(gh, `class="badge live"`) || !strings.Contains(gh, "<code>1111-2222-3333</code>") {
+		t.Errorf("gamehome tournament badges/code: %s", gh)
+	}
+	if strings.Index(gh, "Live Cup") >= strings.Index(gh, "Ended Cup") || strings.Index(gh, "Ended Cup") >= strings.Index(gh, "Community") {
+		t.Errorf("gamehome tournament order: %s", gh)
+	}
+}
+
+func TestMeMKWPlayerColumn(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path == "/api/mkw/v1/users/8899001122/rankings" {
+			fmt.Fprint(w, `{"players":["101","202"],"items":[{"player":"101","course":0,"rank":1,"of":5,"time":"1:20.000"},{"player":"202","course":0,"rank":3,"of":5,"time":"1:25.000"}]}`)
+			return
+		}
+		http.NotFound(w, r)
+	}))
+	defer srv.Close()
+	f := newFakeSSO(t)
+	f.pid = "null"
+	f.extra = `,"wfc_user_id":8899001122`
+	s, err := New(Config{
+		MKWURL: srv.URL, PublicURL: "https://mktv.test", OpenPakURL: "https://openpak.org",
+		CoreURL: f.srv.URL, SSOSecret: "s3cret", SessionKey: strings.Repeat("k", 32),
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	sess := signIn(t, s, f)
+	b := do(s, "GET", "/me", nil, sess).Body.String()
+	for _, want := range []string{`<th scope="col">Player</th>`, "Player 101", "Player 202"} {
+		if !strings.Contains(b, want) {
+			t.Errorf("/me missing %q in %s", want, b)
+		}
+	}
+}
+
+func TestSEOHeadNoInlineStyleAndLoginNextQuery(t *testing.T) {
+	f := newFakeSSO(t)
+	s := newSSOSite(t, f)
+	b := do(s, "GET", "/courses/4?page=2&ghost_page=1", nil).Body.String()
+	for _, want := range []string{
+		`<link rel="canonical" href="https://mktv.test/courses/4">`,
+		`<meta property="og:url" content="https://mktv.test/courses/4">`,
+		`<meta name="twitter:card" content="summary">`,
+		`Mario Kart 8 time-trial rankings and ghosts for Course 4 on OpenPak.`,
+		`class="muted foot-blurb"`,
+		`href="/auth/login?next=%2fcourses%2f4%3fpage%3d2%26ghost_page%3d1"`,
+	} {
+		if !strings.Contains(b, want) {
+			t.Errorf("missing %q", want)
+		}
+	}
+	if strings.Contains(b, "style=") {
+		t.Errorf("unexpected inline style attribute in layout")
+	}
+	tb := do(s, "GET", "/tournaments/20000", nil).Body.String()
+	if !strings.Contains(tb, "Cup (code 1111-2222-3333) in Mario Kart 8 on OpenKart.") {
+		t.Errorf("tournament meta description missing in %s", tb)
+	}
+	p := pager(2, 60, "/courses/4")
+	if p.Prev != "/courses/4?page=1" || p.Next != "/courses/4?page=3" {
+		t.Fatalf("pager: %+v", p)
+	}
+}

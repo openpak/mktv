@@ -99,6 +99,7 @@ func (s *Site) gameHome(g *Game, w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		d.NoTournaments = ts.Unsupported
+		sortTournaments(ts.Items, time.Now().UTC())
 		d.Tournaments, d.Stats.Tournaments = ts.Items, ts.Total
 	}
 	s.render(w, r, g, 200, "gamehome", g.Name, d)
@@ -181,12 +182,20 @@ func (s *Site) courseView(g *Game, w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 	d := courseData{Course: n, Offset: (pg - 1) * pageSize}
 	// The numbers come from the openpak.org rankings API, the same every OpenPak site shows; the
-	// game's own read API answers only when openpak.org does not.
-	if d.Ranks, err = s.publicRanks(ctx, g, n, d.Offset); err != nil {
-		if d.Ranks, err = getList[Rank](ctx, g.api, fmt.Sprintf("/courses/%d/rankings?%s", n, q(pageSize, d.Offset, ""))); err != nil {
-			s.fail(w, r, g, err)
+	// game's own read API answers when openpak.org fails or returns an empty list.
+	pubRanks, pubErr := s.publicRanks(ctx, g, n, d.Offset)
+	if pubErr != nil || (len(pubRanks.Items) == 0 && pubRanks.Total == 0) {
+		fallback, fbErr := getList[Rank](ctx, g.api, fmt.Sprintf("/courses/%d/rankings?%s", n, q(pageSize, d.Offset, "")))
+		if fbErr == nil && (pubErr != nil || !fallback.Unsupported) {
+			d.Ranks = fallback
+		} else if pubErr == nil {
+			d.Ranks = pubRanks
+		} else {
+			s.fail(w, r, g, fbErr)
 			return
 		}
+	} else {
+		d.Ranks = pubRanks
 	}
 	if g.Ghosts {
 		ghostPage := pageNumber(r, "ghost_page")
@@ -241,10 +250,11 @@ func (s *Site) ghosts(g *Game, w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	var (
-		wg     sync.WaitGroup
-		mu     sync.Mutex
-		groups []ghostGroup
-		failed error
+		wg          sync.WaitGroup
+		mu          sync.Mutex
+		groups      []ghostGroup
+		unsupported bool
+		failed      error
 	)
 	sem := make(chan struct{}, 8)
 	for _, c := range cs {
@@ -264,7 +274,7 @@ func (s *Site) ghosts(g *Game, w http.ResponseWriter, r *http.Request) {
 				return
 			}
 			if p.Unsupported {
-				failed = errUnsupported
+				unsupported = true
 				return
 			}
 			if len(p.Items) > 0 {
@@ -278,7 +288,10 @@ func (s *Site) ghosts(g *Game, w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	sort.Slice(groups, func(i, j int) bool { return groups[i].Course < groups[j].Course })
-	s.render(w, r, g, 200, "ghosts", g.Name+" ghosts", groups)
+	s.render(w, r, g, 200, "ghosts", g.Name+" ghosts", struct {
+		Unsupported bool
+		Groups      []ghostGroup
+	}{unsupported && len(groups) == 0, groups})
 }
 
 func (s *Site) tournaments(g *Game, w http.ResponseWriter, r *http.Request) {
@@ -288,6 +301,7 @@ func (s *Site) tournaments(g *Game, w http.ResponseWriter, r *http.Request) {
 		s.fail(w, r, g, err)
 		return
 	}
+	sortTournaments(p.Items, time.Now().UTC())
 	s.render(w, r, g, 200, "tournaments", g.Name+" "+lower(g.TournamentsLabel), struct {
 		Unsupported bool
 		Items       []Tournament
@@ -301,6 +315,11 @@ func lower(s string) string {
 		return "communities"
 	}
 	return "tournaments"
+}
+
+type tournamentData struct {
+	Tournament
+	RequestedSeason int
 }
 
 func (s *Site) tournament(g *Game, w http.ResponseWriter, r *http.Request) {
@@ -328,10 +347,7 @@ func (s *Site) tournament(g *Game, w http.ResponseWriter, r *http.Request) {
 		s.fail(w, r, g, err)
 		return
 	}
-	s.render(w, r, g, 200, "tournament", t.Name, struct {
-		Tournament
-		RequestedSeason int
-	}{t, reqSeason})
+	s.render(w, r, g, 200, "tournament", g.TournamentTitle(t), tournamentData{t, reqSeason})
 }
 
 type cupEntry struct {
@@ -363,6 +379,30 @@ func cupSortTime(t Tournament) time.Time {
 		return *t.Start
 	}
 	return t.Created
+}
+
+func sortTournaments(items []Tournament, now time.Time) {
+	sort.SliceStable(items, func(i, j int) bool {
+		if items[i].Official != items[j].Official {
+			return items[i].Official
+		}
+		if !items[i].Official {
+			return false
+		}
+		si, sj := items[i].StatusAt(now), items[j].StatusAt(now)
+		oi, oj := cupOrder(si), cupOrder(sj)
+		if oi != oj {
+			return oi < oj
+		}
+		ti, tj := cupSortTime(items[i]), cupSortTime(items[j])
+		if !ti.Equal(tj) {
+			if si == "Upcoming" {
+				return ti.Before(tj)
+			}
+			return ti.After(tj)
+		}
+		return items[i].ID > items[j].ID
+	})
 }
 
 func (s *Site) cups(w http.ResponseWriter, r *http.Request) {

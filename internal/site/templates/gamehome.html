@@ -28,7 +28,14 @@
 {{if .Game.Tournaments}}
 <h2>{{.Game.TournamentsLabel}}</h2>
 {{if .Data.NoTournaments}}{{template "empty" "This feature is unavailable on this server."}}{{else if .Data.Tournaments}}
-<ul class="card rows">{{range .Data.Tournaments}}<li><a class="name" href="{{$.Game.Base}}/tournaments/{{.ID}}">{{.Name}}</a><span class="sub">{{.Participants}} player{{if ne .Participants 1}}s{{end}}{{if not .Created.IsZero}} · {{ago .Created}}{{end}}</span></li>{{end}}</ul>
+<ul class="card rows">{{range .Data.Tournaments}}<li>
+  <a class="name" href="{{$.Game.Base}}/tournaments/{{.ID}}">{{$.Game.TournamentTitle .}}</a>
+  {{if or .Official .Status}}<span class="badges">
+    {{if .Official}}<span class="badge official">Official</span>{{end}}
+    {{if .Status}}<span class="badge {{.StatusClass}}">{{.Status}}</span>{{end}}
+  </span>{{end}}
+  <span class="sub">{{.Participants}} player{{if ne .Participants 1}}s{{end}}{{if .Code}} · code <code>{{.FormattedCode}}</code>{{end}}{{if not .Created.IsZero}} · {{ago .Created}}{{end}}</span>
+</li>{{end}}</ul>
 <p><a class="link-arrow" href="{{.Game.Base}}/tournaments">All {{if eq .Game.TournamentsLabel "Communities"}}communities{{else}}tournaments{{end}}</a></p>
 {{else}}{{template "empty" (print "Nothing has been created here yet.")}}{{end}}
 {{end}}

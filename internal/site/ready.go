@@ -3,6 +3,7 @@ package site
 import (
 	"context"
 	"fmt"
+	"log"
 	"net/http"
 	"sync"
 	"time"
@@ -42,15 +43,18 @@ func (s *Site) ready(w http.ResponseWriter, _ *http.Request) {
 func (s *Site) readyGame(ctx context.Context, g *Game) bool {
 	cat, err := g.catalog(ctx)
 	if err != nil {
+		log.Printf("mktv: ready %s catalog: %v", g.Slug, err)
 		return false
 	}
 	if g.Tournaments {
 		if _, err := get[Page[Tournament]](ctx, g.api, "/tournaments?limit=1"); err != nil {
+			log.Printf("mktv: ready %s tournaments: %v", g.Slug, err)
 			return false
 		}
 	}
 	if g.Highlights {
 		if _, err := get[Page[Object]](ctx, g.api, "/mktv?limit=1"); err != nil {
+			log.Printf("mktv: ready %s highlights: %v", g.Slug, err)
 			return false
 		}
 	}
@@ -58,19 +62,41 @@ func (s *Site) readyGame(ctx context.Context, g *Game) bool {
 	for _, c := range cat.courses {
 		if !ranked && c.Ranked > 0 {
 			ranks, err := s.publicRanks(ctx, g, c.Course, 0)
-			if err != nil || len(ranks.Items) == 0 {
+			if err != nil {
+				log.Printf("mktv: ready %s public ranks course %d: %v", g.Slug, c.Course, err)
 				return false
+			}
+			if len(ranks.Items) == 0 {
+				fb, fbErr := get[Page[Rank]](ctx, g.api, fmt.Sprintf("/courses/%d/rankings?limit=1", c.Course))
+				if fbErr != nil {
+					log.Printf("mktv: ready %s ranks course %d: public empty, fallback failed: %v", g.Slug, c.Course, fbErr)
+					return false
+				}
+				if len(fb.Items) == 0 {
+					log.Printf("mktv: ready %s ranks course %d: empty in public and game API", g.Slug, c.Course)
+					return false
+				}
 			}
 			ranked = true
 		}
 		if !ghost && c.Ghosts > 0 {
 			page, err := cat.ghosts(ctx, g, c.Course, 1, 0)
-			if err != nil || len(page.Items) == 0 {
+			if err != nil {
+				log.Printf("mktv: ready %s ghosts course %d: %v", g.Slug, c.Course, err)
+				return false
+			}
+			if len(page.Items) == 0 {
+				log.Printf("mktv: ready %s ghosts course %d: empty", g.Slug, c.Course)
 				return false
 			}
 			o := page.Items[0]
 			sink := &probeBody{header: make(http.Header)}
-			if err := g.api.media(ctx, o.ID, sink); err != nil || sink.n == 0 || (o.Size > 0 && sink.n != int64(o.Size)) || sink.header.Get("Content-Disposition") == "" {
+			if err := g.api.media(ctx, o.ID, sink); err != nil {
+				log.Printf("mktv: ready %s media %d: %v", g.Slug, o.ID, err)
+				return false
+			}
+			if sink.n == 0 || (o.Size > 0 && sink.n != o.Size) || sink.header.Get("Content-Disposition") == "" {
+				log.Printf("mktv: ready %s media %d: invalid body (got %d bytes, want %d, disposition %q)", g.Slug, o.ID, sink.n, o.Size, sink.header.Get("Content-Disposition"))
 				return false
 			}
 			ghost = true

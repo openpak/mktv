@@ -28,7 +28,7 @@ table { border-collapse: collapse; width: 100%; }
 .stats li { padding: 16px 20px; }
 .stats b { display: block; font-family: var(--font-ui); font-size: 1.6rem; font-weight: 800; line-height: 1.2; font-variant-numeric: tabular-nums; }
 .stats span { font-size: .8rem; color: var(--muted); }
-@media (min-width: 40rem) { .stats { display: grid; grid-template-columns: repeat(3, 1fr); } }
+@media (min-width: 40rem) { .stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(10rem, 1fr)); } }
 
 .tiles { list-style: none; padding: 0; margin: 0 0 1rem; display: grid; gap: 16px; grid-template-columns: repeat(auto-fill, minmax(15rem, 1fr)); }
 .tile { position: relative; display: flex; flex-direction: column; width: auto; min-height: 0; background: var(--raised); border-radius: var(--radius-card); overflow: hidden; text-decoration: none; color: var(--ink); box-shadow: var(--shadow); }
@@ -64,6 +64,7 @@ tr.me td { background: var(--accent-weak); }
 .notice.warn { background: var(--warn-weak); border-color: var(--warn-line); border-left-color: var(--warn); }
 .legal { max-width: 44rem; }
 .legal ul { padding-left: 1.25rem; }
+.foot-blurb { max-width: 24rem; font-size: .9rem; margin-top: .75rem; }
 
 
 /* Game switcher: the per-game section bar under the header, and the home-page game cards. */
