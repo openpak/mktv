@@ -18,6 +18,5 @@
   <dt>Size</dt><dd>{{bytes .Data.Size}}</dd>
   {{if .Data.Rating}}<dt>Ratings</dt><dd>{{.Data.Rating.Count}} ({{.Data.Rating.Total}} total)</dd>{{end}}
   {{if .Data.Tags}}<dt>Tags</dt><dd>{{range .Data.Tags}}<code>{{.}}</code> {{end}}</dd>{{end}}
-  <dt>Object</dt><dd><code>{{.Data.ID}}</code> · type {{.Data.DataType}}{{if .Data.MetaSize}} · {{.Data.MetaSize}} B metadata{{end}}</dd>
 </dl>
 {{template "foot" .}}{{end}}
