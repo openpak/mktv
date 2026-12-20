@@ -18,7 +18,7 @@
 <meta property="og:description" content="{{.Desc}}">
 {{if .PublicURL}}<meta property="og:image" content="{{.PublicURL}}/static/apple-touch-icon.png?v={{.Asset}}">
 {{end}}<title>{{.Title}} · OpenKart</title>
-<link rel="icon" href="/static/openkart.svg?v={{.Asset}}" type="image/svg+xml">
+<link rel="icon" href="/static/openkart.webp?v={{.Asset}}" type="image/webp">
 <link rel="icon" href="/static/favicon-32.png?v={{.Asset}}" sizes="32x32" type="image/png">
 <link rel="apple-touch-icon" href="/static/apple-touch-icon.png?v={{.Asset}}">
 <link rel="stylesheet" href="/static/base.css?v={{.Asset}}">
@@ -30,7 +30,7 @@
 <a class="skip" href="#main">Skip to content</a>
 <header class="top">
   <div class="wrap">
-    <a href="/" class="brand"><img src="/static/openkart.svg?v={{.Asset}}" alt="" width="32" height="32">OpenKart</a>
+    <a href="/" class="brand"><img src="/static/openkart.webp?v={{.Asset}}" alt="" width="32" height="32">OpenKart</a>
     <nav aria-label="Games" class="navlinks">
       {{range .Games}}<a href="{{.Home}}" title="{{.Name}}" {{if eq $.Game .}}aria-current="page"{{end}}>{{.Console}}</a>
       {{end}}<a href="/cups" {{if eq .Path "/cups"}}aria-current="page"{{end}}>Cups</a>{{if .Player}}<a href="/me" {{if eq .Path "/me"}}aria-current="page"{{end}}>Your results</a>{{end}}
@@ -61,7 +61,7 @@
 <footer class="site-foot">
   <div class="wrap">
     <div>
-      <a href="/" class="brand"><img src="/static/openkart.svg?v={{.Asset}}" alt="" width="28" height="28">OpenKart</a>
+      <a href="/" class="brand"><img src="/static/openkart.webp?v={{.Asset}}" alt="" width="28" height="28">OpenKart</a>
       <p class="muted foot-blurb">An open network for the consoles you already own. OpenKart is OpenPak's own site for Mario Kart 8, 8 Deluxe, 7 and Wii: rankings, ghosts and tournaments.</p>
     </div>
     <nav aria-labelledby="foot-net"><h2 id="foot-net">OpenPak</h2><ul>
